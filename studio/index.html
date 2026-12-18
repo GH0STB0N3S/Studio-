@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AirPods Mic Test</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;padding:16px;background:#111;color:#eee;max-width:520px;margin:auto}
+h2{margin:8px 0}
+p{font-size:15px;line-height:1.4}
+button{font-size:18px;padding:12px 18px;margin:6px 4px 6px 0;border-radius:10px;border:0}
+#rec{background:#c33;color:#fff}
+#stop{background:#555;color:#fff}
+#play{background:#2a7;color:#fff}
+button:disabled{opacity:.4}
+pre{background:#000;padding:10px;white-space:pre-wrap;font-size:13px;border-radius:8px;min-height:120px}
+audio{width:100%;margin-top:10px}
+</style>
+</head>
+<body>
+<h2>AirPods mic test</h2>
+<p>Connect your AirPods in iOS settings first. Tap Record, say a few words for about 10 seconds, tap Stop, then Play.</p>
+<button id="rec">Record</button><button id="stop" disabled>Stop</button><button id="play" disabled>Play</button>
+<audio id="out" controls></audio>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+const recBtn = document.getElementById('rec');
+const stopBtn = document.getElementById('stop');
+const playBtn = document.getElementById('play');
+const out = document.getElementById('out');
+let stream = null, rec = null, chunks = [], mime = '';
+
+function say(m) { log.textContent += m + '\n'; }
+
+function pickType() {
+  const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  for (const t of types) { if (MediaRecorder.isTypeSupported(t)) return t; }
+  return '';
+}
+
+async function listInputs() {
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    devs.filter(d => d.kind === 'audioinput').forEach(d => say('input: ' + (d.label || '(no label)')));
+  } catch (e) { say('enumerate error: ' + e.name + ' ' + e.message); }
+}
+
+recBtn.onclick = async () => {
+  try {
+    say('requesting mic...');
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const track = stream.getAudioTracks()[0];
+    say('mic track: ' + track.label);
+    say('settings: ' + JSON.stringify(track.getSettings()));
+    await listInputs();
+    mime = pickType();
+    chunks = [];
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+    say('recording as: ' + (rec.mimeType || mime || 'default'));
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      const type = rec.mimeType || mime || 'audio/mp4';
+      const blob = new Blob(chunks, { type: type });
+      out.src = URL.createObjectURL(blob);
+      playBtn.disabled = false;
+      say('saved ' + blob.size + ' bytes');
+      stream.getTracks().forEach(t => t.stop());
+    };
+    rec.start();
+    recBtn.disabled = true;
+    stopBtn.disabled = false;
+    say('recording...');
+  } catch (e) {
+    say('error: ' + e.name + ' ' + e.message);
+  }
+};
+
+stopBtn.onclick = () => {
+  if (rec && rec.state !== 'inactive') rec.stop();
+  recBtn.disabled = false;
+  stopBtn.disabled = true;
+};
+
+playBtn.onclick = () => { out.play(); };
+</script>
+</body>
+</html>
