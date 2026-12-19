@@ -315,6 +315,46 @@ body.nofx .frost{transition:none!important}
 .lab.sel{box-shadow:inset 3px 0 0 #efe6d4}
 #dpanel .dtile.pv{box-shadow:0 0 0 2px #efe6d4,0 0 12px rgba(239,230,212,.5)}
 #dpanel .dtile.pv>span::after{content:" \25B6";font-size:8px}
+
+/* ==== calmer, rounded look (Dec 2026): one background, fewer outlines, rounded boxes ==== */
+/* calmer look: one background (lava + frost), no checkers, no grille, no lane scanlines, fewer outlines */
+:root{--chk:linear-gradient(transparent,transparent) 0 0/22px 22px}
+body[data-bg="grille"] #scroll, body[data-bg="grille"] #mix, #mix, #scroll{background:rgba(26,26,30,.30)!important}
+.bar,#mix,#pads,#viz,#scroll{border-color:rgba(239,230,212,.10)!important}
+#mix::before,#pads::before,#viz-b::before,#scroll::before{display:none!important}
+.lane,.lab,.lane.sel,.lab.sel{background-image:none!important}
+.lane{border-bottom:1px solid rgba(239,230,212,.06)}
+.lab{border-bottom:1px solid rgba(239,230,212,.10)!important}
+.lane.sel{background-color:rgba(239,230,212,.05)!important}
+#pads{background:rgba(26,26,30,.30)!important}
+#pads>.pad.empty{opacity:1;background:transparent!important;box-shadow:inset 0 0 0 1.5px rgba(239,230,212,.14)!important;border:0!important}
+#pads>.pad.empty *{display:none}
+.fnum{display:none!important}
+#mix{height:104px!important}
+#scan{opacity:.45}
+#scroll{flex:1 1 auto!important}
+#viz{flex:0 0 34px!important;min-height:34px!important}
+#pads>.pad>small{display:block;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pads>.pad>span:not(:first-child),#pads>.pad>span:only-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:92%;line-height:1.15;word-break:normal}
+#pads>.pad>span{font-size:8px!important;letter-spacing:-.2px!important}
+#pads>.pad>small{font-size:7.5px!important}
+/* rounded boxes everywhere */
+.bar,#mix,#pads,#viz,#scroll{border-radius:18px!important;overflow:hidden}
+#scroll{overflow:auto}
+.ico{border-radius:12px!important}
+.mkc{border-radius:12px}
+#mix{display:flex!important;gap:6px;padding:6px!important}
+#mix>.mkc{flex:1;border:1px solid rgba(239,230,212,.10);background:rgba(255,255,255,.02)}
+#dstrip{border-radius:18px 0 0 18px!important}
+#dpanel{border-radius:18px 0 0 18px!important}
+#dtab{border-radius:12px 0 0 12px!important}
+.lab.sel .num{border-radius:8px}
+/* cream corner brackets that follow the rounded corner */
+.bar{overflow:visible}
+.bar::before{background:none!important;border:3px solid var(--cream);border-radius:20px;inset:-3px!important;
+ -webkit-mask:linear-gradient(#000,#000) left top/22px 22px no-repeat,linear-gradient(#000,#000) right top/22px 22px no-repeat,linear-gradient(#000,#000) left bottom/22px 22px no-repeat,linear-gradient(#000,#000) right bottom/22px 22px no-repeat;
+ mask:linear-gradient(#000,#000) left top/22px 22px no-repeat,linear-gradient(#000,#000) right top/22px 22px no-repeat,linear-gradient(#000,#000) left bottom/22px 22px no-repeat,linear-gradient(#000,#000) right bottom/22px 22px no-repeat}
+#pads>.pad.rec>span,#pads>.pad.ext>span{font-size:9.5px!important;letter-spacing:0!important}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
