@@ -265,6 +265,22 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .kc .kl{font-size:10px;color:#f2ede4;margin-top:1px}
 .kc .kv{font-size:9px;color:#efe6d4;opacity:.8;white-space:nowrap}
 .kc.turn{background:rgba(239,230,212,.07)}
+
+/* ---- jiggle mode: hold to edit, X to remove ---- */
+@keyframes wig{from{transform:rotate(-1.4deg)}to{transform:rotate(1.4deg)}}
+@keyframes wigc{from{transform:rotate(-.6deg) translateY(-.5px)}to{transform:rotate(.6deg) translateY(.5px)}}
+body.wig #pads>.pad:not(.empty):not(.rec), body.wig .dtile.fxt{animation:wig .26s ease-in-out infinite alternate}
+body.wig .clip{animation:wigc .24s ease-in-out infinite alternate}
+.xb{position:absolute;left:-6px;top:-6px;width:22px;height:22px;border-radius:50%;background:#efe6d4;border:2px solid #111;display:flex;align-items:center;justify-content:center;z-index:6;box-shadow:0 2px 5px rgba(0,0,0,.6);touch-action:none}
+.xb svg{width:10px;height:10px;fill:none;stroke:#111;stroke-width:3.2;stroke-linecap:round}
+#pads>.pad .xb,.dtile .xb,.clip .xb{left:3px;top:3px;width:20px;height:20px}
+.clip .xb~.cname,.clip .cname{z-index:2}
+body.wig .clip .cname{left:28px}
+#wigdone{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));top:calc(var(--sat,env(safe-area-inset-top,0px)) + 14px);z-index:55;display:none;padding:7px 14px;border-radius:18px;background:#efe6d4;color:#111;font-size:13px;border:0;box-shadow:0 4px 12px rgba(0,0,0,.6);-webkit-text-stroke:0!important}
+body.wig #wigdone{display:block}
+body.wig #bar{visibility:hidden}
+#pads>.pad .xb{width:15px;height:15px;left:2px;top:2px;border-width:1.5px}
+#pads>.pad .xb svg{width:7px;height:7px}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -307,6 +323,7 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
   <div id="dtab" aria-label="Open tools"></div>
   <div id="drawer"><div id="dpanel"></div><div id="dstrip"><button id="dmusic" aria-label="Instruments"></button><button id="dfilter" aria-label="Filters"></button><button id="dedit" aria-label="Edit"></button><button id="dset" aria-label="Settings"></button></div></div>
   <div id="ghost"></div>
+  <button id="wigdone">Done</button>
 </div>
 <script>
 let PXB=44; const BEATS=64, LANE_H=72, MAXL=6;
@@ -329,6 +346,7 @@ const ICON={
   edit:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>',
   chev:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   micI:'<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  xx:'<svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"/></svg>',
   dots:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'
 };
 const DEF_LANE=()=>({gain:1,muted:false,tone:1,pan:0,rev:0,echo:0,comp:false});
@@ -605,6 +623,7 @@ function clipEl(c){
   svg.appendChild(poly); d.appendChild(svg); drawWave(c,poly);
   const nm=el('span','cname'); nm.textContent=c.name+(fxOf(c.fx)?' + '+fxName(c.fx):''); d.appendChild(nm);
   d.addEventListener('pointerdown',ev=>onClipDown(ev,c.id));
+  if(S.wig){ d.style.animationDelay=(-(c.id%7)*0.04)+'s'; d.appendChild(xBadge(()=>deleteClip(c.id))); }
   return d;
 }
 function setClip(id,ch){ const prev=snapshot(); S.clips=S.clips.map(x=>x.id===id?Object.assign({},x,ch):x); commit(prev); const c=S.clips.find(x=>x.id===id); if(c) ensureBuf(c); }
@@ -655,7 +674,7 @@ function onClipDown(e,id){
   let mode='move';
   if(e.clientX-r.left<16) mode='left'; else if(r.right-e.clientX<16) mode='right';
   G={id:id,mode:mode,x0:e.clientX,y0:e.clientY,s0:c.start,l0:c.len,t0:c.trim,prev:snapshot(),moved:false,el:e.currentTarget,timer:null};
-  G.timer=setTimeout(()=>{ if(G && !G.moved){ const gid=G.id; G=null; clipMenu(gid); } },500);
+  G.timer=setTimeout(()=>{ if(G && !G.moved){ G=null; if(!S.wig) setWig(true); } },500);
   window.addEventListener('pointermove',onMove);
   window.addEventListener('pointerup',onUp);
   window.addEventListener('pointercancel',onUp);
@@ -682,6 +701,7 @@ function onUp(){
   const g=G; G=null; clearTimeout(g.timer);
   if(g.cancel){ applySnap(g.prev); return; }
   if(!g.moved){
+    if(S.wig){ clipMenu(g.id); return; }
     S.sel=(S.sel===g.id)?null:g.id;
     const c=S.clips.find(x=>x.id===g.id); if(c) selectLane(c.lane);
     render(); return;
@@ -875,7 +895,7 @@ function setupGrid(){
   grid.addEventListener('pointerup',e=>{
     if(!gh) return;
     clearTimeout(gh.t); const g=gh; gh=null;
-    if(!g.fired && !g.dead && !e.target.closest('.clip')){ selectLane(laneAt(g.y0)); seekAt(g.x0); }
+    if(!g.fired && !g.dead && !e.target.closest('.clip')){ if(S.wig){ setWig(false); return; } selectLane(laneAt(g.y0)); seekAt(g.x0); }
   });
   grid.addEventListener('pointercancel',()=>{ if(gh) clearTimeout(gh.t); gh=null; });
 }
@@ -1130,11 +1150,14 @@ function padDown(e,i){
   e.preventDefault();
   const pad=e.currentTarget;
   try{ pad.setPointerCapture(e.pointerId); }catch(err){}
+  if(S.wig) return;
   if(i===0){ recDown(pad); return; }
-  const idx=S.pads[i-1]; if(idx==null) return;
+  const idx=S.pads[i-1];
+  if(idx==null){ clearTimeout(padDown.t); padDown.t=setTimeout(()=>setWig(true),500); return; }
   instDown(pad,idx);
 }
 function padUp(i){
+  clearTimeout(padDown.t);
   if(i===0){ recUp(); return; }
   const idx=S.pads[i-1];
   if(idx!=null && S.held && S.held.i===idx && S.held.mode==='hold') instUp();
@@ -1313,6 +1336,7 @@ function padLabels(){
     if(fxOf(S.padFx[i])) tags.push(fxName(S.padFx[i]));
     const n=el('span'); n.textContent=PRESETS[i].name; pad.appendChild(n);
     if(tags.length){ const t=el('small'); t.textContent=tags.join(' '); pad.appendChild(t); }
+    if(S.wig){ pad.style.animationDelay=(-(slot%5)*0.05)+'s'; pad.appendChild(xBadge(()=>{ const ii=S.pads[slot-1]; S.pads[slot-1]=null; delete S.padFx[ii]; padLabels(); if(S.dw.panel==='music') setPanel('music'); toast(PRESETS[ii].name+' removed from pads'); })); }
   });
 }
 
@@ -1342,7 +1366,7 @@ function instTile(i){
   return t;
 }
 function filterTile(f){
-  const t=el('button','pad dtile'); t.style.setProperty('--c',f.kind==='mic'?'#e04848':'#efe6d4');
+  const t=el('button','pad dtile fxt'); t.style.setProperty('--c',f.kind==='mic'?'#e04848':'#efe6d4');
   t.innerHTML='<span>'+(f.kind==='mic'?ICON.micI:ICON.fx)+'</span>';
   const n=el('span'); n.textContent=f.name; t.appendChild(n);
   return t;
@@ -1359,7 +1383,7 @@ function filterPanel(pn){
   const g=el('div','dgrid');
   const plus=el('button','pad dtile dplus'); plus.innerHTML='<span>'+ICON.plus+'</span><span>New</span>';
   plus.addEventListener('pointerdown',e=>beginDrag({type:'newfilter'},e,plus)); g.appendChild(plus);
-  S.filters.forEach(f=>{ const t=filterTile(f); t.addEventListener('pointerdown',e=>beginDrag({type:'filter',id:f.id},e,t)); g.appendChild(t); });
+  S.filters.forEach((f,k)=>{ const t=filterTile(f); t.addEventListener('pointerdown',e=>beginDrag({type:'filter',id:f.id},e,t)); if(S.wig){ t.style.animationDelay=(-(k%5)*0.05)+'s'; t.appendChild(xBadge(()=>{ deleteFilter(f); toast(f.name+' deleted'); })); } g.appendChild(t); });
   pn.appendChild(g);
   const hint=el('div','ebox'); hint.style.height='auto'; hint.textContent='Drag + to make a filter. Drop a filter on Mic, a pad or a clip to use it.'; pn.appendChild(hint);
 }
@@ -1428,6 +1452,19 @@ function knob(label,min,max,step,val,fmt,col,onInput,onDone){
   return cell;
 }
 const kshort=(k,v)=>k==='voice'?(v>0.04?'F ':v<-0.04?'M ':'')+Math.round(Math.abs(v)*100)+'%':k==='age'?(v<-0.04?'young ':v>0.04?'old ':'')+Math.round(Math.abs(v)*100)+'%':pct(v);
+/* jiggle mode */
+function setWig(on){
+  if(!!S.wig===on) return; S.wig=on; document.body.classList.toggle('wig',on);
+  if(on){ if(S.held) instUp(); toast('Tap X to remove. Tap Done when finished'); }
+  render(); padLabels(); if(S.dw.panel==='filter') setPanel('filter');
+}
+function xBadge(fn){
+  const b=el('div','xb'); b.innerHTML=ICON.xx;
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); });
+  b.addEventListener('pointerup',e=>{ e.preventDefault(); e.stopPropagation(); fn(); });
+  return b;
+}
+function deleteFilter(f){ if(S.micFx===f.id) S.micFx=null; Object.keys(S.padFx).forEach(k=>{ if(S.padFx[k]===f.id) delete S.padFx[k]; }); const prev=snapshot(); S.clips=S.clips.map(c=>c.fx===f.id?Object.assign({},c,{fx:null}):c); S.filters=S.filters.filter(x=>x!==f); if(S.dw.edit&&S.dw.edit.id===f.id) S.dw.edit=null; commit(prev); padLabels(); if(S.dw.panel) setPanel(S.dw.panel); }
 function clearPanel(){ const pn=$('dpanel'); pn.innerHTML=''; return pn; }
 function editItem(item){ if(S.dw.panel==='music'||S.dw.panel==='filter') S.dw.back=S.dw.panel; S.dw.edit=item; if(!S.dw.open) openDrawer(true); setPanel('edit'); }
 /* drag and drop */
@@ -1436,10 +1473,11 @@ function beginDrag(item,e,src){
   e.preventDefault(); e.stopPropagation();
   const id=e.pointerId, x0=e.clientX, y0=e.clientY;
   try{ src.setPointerCapture(id); }catch(err){}
-  DG={item:item,active:false,target:null};
+  DG={item:item,active:false,target:null,hold:false};
+  const ht=item.type==='filter'?setTimeout(()=>{ if(DG && !DG.active){ DG.hold=true; setWig(true); } },500):null;
   const mv=ev=>{
     if(ev.pointerId!==id || !DG) return;
-    if(!DG.active){ if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<8) return; DG.active=true; showGhost(item); $('drawer').classList.add('dragging'); }
+    if(!DG.active){ if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<8) return; clearTimeout(ht); DG.active=true; showGhost(item); $('drawer').classList.add('dragging'); }
     const gst=$('ghost'); gst.style.transform='translate('+ev.clientX+'px,'+ev.clientY+'px)';
     const t=dropTarget(ev.clientX,ev.clientY,item);
     if((t&&t.el)!==(DG.target&&DG.target.el)){ if(DG.target&&DG.target.el) DG.target.el.classList.remove('drop'); if(t&&t.el) t.el.classList.add('drop'); }
@@ -1451,7 +1489,8 @@ function beginDrag(item,e,src){
     const d=DG; DG=null; if(!d) return;
     $('ghost').style.display='none'; $('drawer').classList.remove('dragging');
     if(d.target&&d.target.el) d.target.el.classList.remove('drop');
-    if(!d.active){ if(ev.type==='pointerup') tapItem(d.item); return; }
+    clearTimeout(ht);
+    if(!d.active){ if(ev.type==='pointerup' && !d.hold && !S.wig) tapItem(d.item); return; }
     if(ev.type==='pointerup') dropOn(d.item,d.target);
   };
   src.addEventListener('pointermove',mv); src.addEventListener('pointerup',up); src.addEventListener('pointercancel',up);
@@ -1506,6 +1545,7 @@ function setupDrawer(){
   $('dedit').onclick=()=>setPanel(S.dw.panel==='edit'?null:'edit');
   $('dset').onclick=()=>{ openDrawer(false); moreMenu(); };
   window.addEventListener('resize',layoutDrawer);
+  $('wigdone').onclick=()=>setWig(false);
   layoutDrawer();
 }
 
