@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Studio</title>
+<title>MXR</title>
+<link rel="apple-touch-icon" href="icons/mxr-180.png">
+<link rel="icon" type="image/png" href="icons/mxr-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="MXR">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#121214">
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;background:#121214;color:#e9e9ec;font-family:-apple-system,system-ui,sans-serif;overflow:hidden}
@@ -78,7 +85,7 @@ button.on{background:#2c3e55;border-color:#7fb3e6}
 <body>
 <div id="app">
   <div id="top" class="bar">
-    <div class="lbl" style="letter-spacing:3px">STUDIO</div>
+    <div class="lbl" style="letter-spacing:3px">MXR</div>
     <div class="bpmbox">
       <button id="bdn" class="ico" aria-label="Slower"></button>
       <div class="bpmv"><div class="lbl">BPM</div><div id="bpm">120</div></div>
@@ -512,7 +519,7 @@ const MODEN={hold:'hold',loop:'loop',one:'one-shot'};
 function padPick(){ openMenu('Pad options',PRESETS.map((p,i)=>({label:p.name+'  ('+MODEN[padOpt(i).mode]+')',keep:true,fn:()=>padMenu(i)}))); }
 function moreMenu(){
   const latNow=Math.round(latSec()*1000);
-  openMenu('Studio'+(S.name?' - '+S.name:''),[
+  openMenu('MXR'+(S.name?' - '+S.name:''),[
     {node:slider('Swing',0,1,0.05,S.swing,pct,null,v=>{ S.swing=v; prefetch(); ensureAll(); touched(); render(); })},
     {node:slider('Mic delay',0,600,5,latNow,v=>v+' ms',null,v=>{ S.lat=v; try{ localStorage.setItem('studio_lat',v); }catch(e){} })},
     {label:'Measure mic delay (phone speaker)',fn:measureLat},
@@ -865,7 +872,7 @@ async function exportWav(){
   toast('Rendering...');
   let out;
   try{ out=await renderSong(); }catch(e){ toast('Export failed: '+e.name); return; }
-  const fname=((S.name||'studio beat').replace(/[^A-Za-z0-9 _-]/g,'')||'studio beat')+'.wav';
+  const fname=((S.name||'mxr beat').replace(/[^A-Za-z0-9 _-]/g,'')||'mxr beat')+'.wav';
   const blob=new Blob([wavBytes(out)],{type:'audio/wav'});
   const file=new File([blob],fname,{type:'audio/wav'}), url=URL.createObjectURL(blob);
   window.__lastExport={bytes:blob.size,seconds:out.duration};
