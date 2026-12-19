@@ -95,8 +95,8 @@ html,body{background:#0a0a0b}
 @keyframes l3{0%{transform:translate(0,0)}50%{transform:translate(24vw,-30vh) scale(1.2,.8)}100%{transform:translate(6vw,-56vh) scale(.9,1.15)}}
 @keyframes l4{0%{transform:translate(0,0)}50%{transform:translate(-28vw,28vh) scale(1.25)}100%{transform:translate(-12vw,58vh) scale(.8,1.1)}}
 /* TV scanlines over everything */
-#scan{position:fixed;inset:-10%;z-index:50;pointer-events:none;background:repeating-linear-gradient(-16deg,rgba(0,0,0,.34) 0 2px,rgba(0,0,0,0) 2px 5px)}
-#app{position:relative;z-index:1;padding:0 8px}
+#scan{position:fixed;inset:-10%;z-index:1;pointer-events:none;background:repeating-linear-gradient(-16deg,rgba(0,0,0,.16) 0 2px,rgba(0,0,0,0) 2px 5px)}
+#app{position:relative;z-index:2;padding:0 8px}
 /* frosted checker panels with cream corner brackets */
 :root{--cream:#efe6d4;--chk:repeating-conic-gradient(rgba(255,255,255,.10) 0 25%,rgba(0,0,0,.18) 0 50%) 0 0/22px 22px}
 .bar,#mix,#pads,#viz,#scroll{position:relative;background:var(--chk),rgba(40,40,42,.28);-webkit-backdrop-filter:blur(10px) contrast(1.05);backdrop-filter:blur(10px) contrast(1.05);border:2px solid rgba(239,230,212,.28);margin:5px 0}
@@ -117,7 +117,7 @@ button.on{background:rgba(239,230,212,.22);border-color:var(--cream)}
 .pad{border-radius:2px;background:rgba(15,15,17,.5)}
 .pad.rec{background:rgba(224,72,72,.16);border-color:rgba(224,72,72,.9)}
 .clip{border-radius:2px}
-.lbl,#bar,.rt,.fnum,.pad small,.cname,.lab .num,#bpm,.mt,.vrow span{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:2px;color:#f2ede4;text-shadow:0 0 6px rgba(255,255,255,.35)}
+.lbl,#bar,.rt,.fnum,.pad small,.cname,.lab .num,#bpm,.mt,.vrow span{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:2px;color:#f2ede4;text-shadow:0 1px 1px rgba(0,0,0,.7)}
 .lab .num{font-weight:400}
 .ftrack,.fmeter{background:rgba(255,255,255,.10);border-radius:2px}
 #sheet{background:var(--chk),rgba(24,24,26,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:0;border-top:2px solid var(--cream)}
@@ -170,14 +170,18 @@ body[data-bg="grille"] #scroll, body[data-bg="grille"] #mix{background:radial-gr
 
 
 body[data-f="futrb"]{--ff:Futr;--ls:1.5px}
-body[data-f="futrb"] #app *{-webkit-text-stroke:.7px currentColor}
-body[data-f="futrb"] #bpm{-webkit-text-stroke:1.1px currentColor}
+body[data-f="futrb"] #app *{-webkit-text-stroke:.45px currentColor}
+body[data-f="futrb"] #bpm{-webkit-text-stroke:.8px currentColor}
 
 .mb{display:flex;align-items:center;justify-content:center}
 .mb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;-webkit-text-stroke:0}
 .lp{position:absolute;top:0;height:100%;background:rgba(239,230,212,.10)}
 .lp.sel{background:rgba(239,230,212,.32)}
 .lpb{position:absolute;top:0;bottom:0;background:rgba(239,230,212,.06);border-left:1px solid rgba(239,230,212,.5);border-right:1px solid rgba(239,230,212,.5);pointer-events:none;z-index:0}
+
+/* ---- crisp rendering ---- */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision}
+.pad>span,.cname{text-shadow:0 1px 2px rgba(0,0,0,.75)}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
