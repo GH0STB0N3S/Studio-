@@ -218,6 +218,24 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 #dpanel .seg button{height:34px;font-size:11px}
 #ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:70px;height:70px;display:none;margin:-35px 0 0 -35px;opacity:.92}
 #ghost .dtile{width:70px;height:70px}
+
+/* ---- grid lines, square pads, rounded corners ---- */
+#grid{background-image:
+ linear-gradient(90deg,rgba(239,230,212,.5) 0 2px,transparent 2px),
+ linear-gradient(90deg,rgba(239,230,212,.2) 0 1px,transparent 1px)!important;
+ background-size:calc(var(--pxb,44px)*4) 100%,var(--pxb,44px) 100%!important}
+.lane{border-bottom:1px solid rgba(239,230,212,.28)!important}
+.lab{border-bottom:1px solid rgba(239,230,212,.28)!important}
+.clip{border-radius:12px!important}
+#pads{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:none!important;gap:0!important;padding:8px!important;
+ background-image:linear-gradient(270deg,rgba(239,230,212,.32) 0 1px,transparent 1px),linear-gradient(0deg,rgba(239,230,212,.32) 0 1px,transparent 1px),linear-gradient(90deg,rgba(239,230,212,.32) 0 1px,transparent 1px),linear-gradient(180deg,rgba(239,230,212,.32) 0 1px,transparent 1px),repeating-conic-gradient(rgba(255,255,255,.10) 0 25%,rgba(0,0,0,.18) 0 50%)!important;
+ background-size:100% 100%,100% 100%,calc(100%/6) 100%,100% 50%,22px 22px!important;background-origin:content-box,content-box,content-box,content-box,border-box!important;background-clip:content-box,content-box,content-box,content-box,border-box!important;
+ box-shadow:inset 0 0 0 8px rgba(0,0,0,0)}
+#pads>.pad{aspect-ratio:1;margin:5px;border-radius:14px!important;font-size:9px;letter-spacing:0!important;min-height:0}
+
+#pads>.pad svg{width:15px;height:15px}
+.pad.dtile,#ghost .dtile{border-radius:14px!important}
+.ebox{border-radius:14px}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -1214,7 +1232,7 @@ function setBtns(){
 function render(){
   const W=BEATS*PXB, H=S.lanes.length*LANE_H;
   const grid=$('grid'), rul=$('ruler'), labs=$('labels');
-  grid.style.width=W+'px'; grid.style.height=H+'px'; rul.style.width=W+'px';
+  grid.style.width=W+'px'; grid.style.height=H+'px'; rul.style.width=W+'px'; grid.style.setProperty('--pxb',PXB+'px');
   grid.innerHTML=''; rul.innerHTML=''; labs.innerHTML='';
   labs.appendChild(el('div','sp'));
   S.lanes.forEach((l,i)=>{
