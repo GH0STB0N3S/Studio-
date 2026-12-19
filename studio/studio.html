@@ -354,8 +354,16 @@ function addTrim(c,d){
 /* ---------- mixer graph: clip -> lane tone -> comp -> pan -> volume -> limiter, with reverb and echo sends ---------- */
 function toneHz(t){ return 300*Math.pow(20000/300,t); }
 function makeIR(c){ const len=Math.floor(c.sampleRate*2.2), b=c.createBuffer(2,len,c.sampleRate); for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); } return b; }
+let SOFTCLIP=null;
+function softClipCurve(){
+  if(SOFTCLIP) return SOFTCLIP;
+  const n=4097, k=0.8, c=new Float32Array(n);
+  for(let i=0;i<n;i++){ const x=(i/(n-1))*2-1, a=Math.abs(x); c[i]=a<=k?x:Math.sign(x)*(k+(1-k)*Math.tanh((a-k)/(1-k))); }
+  return (SOFTCLIP=c);
+}
 function buildGraph(c){
-  const lim=c.createDynamicsCompressor(); lim.threshold.value=-3; lim.knee.value=3; lim.ratio.value=12; lim.attack.value=0.005; lim.release.value=0.2; lim.connect(c.destination);
+  /* master: headroom, then a safety ceiling that leaves anything under 0.8 untouched (no compressor) */
+  const lim=c.createWaveShaper(); lim.curve=softClipCurve(); lim.oversample='none'; lim.connect(c.destination);
   const out=c.createGain(); out.gain.value=0.42; out.connect(lim);
   const an=c.createAnalyser(); an.fftSize=1024; an.smoothingTimeConstant=0.8; lim.connect(an);
   const conv=c.createConvolver(); conv.buffer=makeIR(c); const rg=c.createGain(); rg.gain.value=0.7; conv.connect(rg); rg.connect(out);
@@ -369,9 +377,9 @@ function addLaneNodes(g){
   const pan=c.createStereoPanner?c.createStereoPanner():c.createGain();
   const gain=c.createGain(), rs=c.createGain(), es=c.createGain(), an=c.createAnalyser();
   an.fftSize=256;
-  f.connect(comp); comp.connect(pan); pan.connect(gain); gain.connect(g.out);
+  f.connect(pan); comp.connect(pan); pan.connect(gain); gain.connect(g.out);
   gain.connect(rs); rs.connect(g.rev); gain.connect(es); es.connect(g.dl); gain.connect(an);
-  g.lanes.push({f:f,comp:comp,pan:pan,gain:gain,rs:rs,es:es,an:an});
+  g.lanes.push({f:f,comp:comp,pan:pan,gain:gain,rs:rs,es:es,an:an,compOn:false});
 }
 function applyGraph(g){
   while(g.lanes.length<S.lanes.length) addLaneNodes(g);
@@ -379,7 +387,8 @@ function applyGraph(g){
     const n=g.lanes[i];
     n.gain.gain.value=l.muted?0:l.gain;
     n.f.frequency.value=toneHz(l.tone);
-    n.comp.threshold.value=l.comp?-24:0; n.comp.ratio.value=l.comp?4:1; n.comp.knee.value=l.comp?10:0;
+    if(!!l.comp!==n.compOn){ n.f.disconnect(); n.f.connect(l.comp?n.comp:n.pan); n.compOn=!!l.comp; }
+    n.comp.threshold.value=-24; n.comp.ratio.value=3; n.comp.knee.value=10; n.comp.attack.value=0.01; n.comp.release.value=0.2;
     if(n.pan.pan) n.pan.pan.value=l.pan;
     n.rs.gain.value=l.rev; n.es.gain.value=l.echo*0.7;
   });
