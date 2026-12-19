@@ -20,7 +20,8 @@ button.on{background:#2c3e55;border-color:#7fb3e6}
 .bpmbox{display:flex;align-items:center;gap:8px}
 .bpmv{text-align:center;min-width:56px}
 #bpm{font-size:19px;font-weight:700}
-#scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+#scroll{flex:0 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+#viz{flex:1 1 40px;min-height:40px;display:block;width:100%;border-top:1px solid #2a2a2e}
 #inner{display:flex;align-items:flex-start}
 #labels{position:sticky;left:0;z-index:4;width:64px;flex:none;background:#141417;border-right:1px solid #2a2a2e}
 .sp{height:22px;border-bottom:1px solid #2a2a2e}
@@ -102,6 +103,7 @@ button.on{background:#2c3e55;border-color:#7fb3e6}
       </div>
     </div>
   </div>
+  <canvas id="viz"></canvas>
   <div id="mix"></div>
   <div id="pads"></div>
   <div id="scrim"></div>
@@ -244,9 +246,10 @@ function makeIR(c){ const len=Math.floor(c.sampleRate*2.2), b=c.createBuffer(2,l
 function buildGraph(c){
   const lim=c.createDynamicsCompressor(); lim.threshold.value=-2; lim.knee.value=0; lim.ratio.value=20; lim.attack.value=0.003; lim.release.value=0.15; lim.connect(c.destination);
   const out=c.createGain(); out.connect(lim);
+  const an=c.createAnalyser(); an.fftSize=1024; an.smoothingTimeConstant=0.8; lim.connect(an);
   const conv=c.createConvolver(); conv.buffer=makeIR(c); const rg=c.createGain(); rg.gain.value=0.7; conv.connect(rg); rg.connect(out);
   const dl=c.createDelay(3), fb=c.createGain(); fb.gain.value=0.35; dl.connect(fb); fb.connect(dl); dl.connect(out);
-  return {c:c,out:out,rev:conv,dl:dl,lanes:[]};
+  return {c:c,out:out,rev:conv,dl:dl,an:an,lanes:[]};
 }
 function addLaneNodes(g){
   const c=g.c;
@@ -599,7 +602,7 @@ function stop(){
 function tick(){
   if(!S.playing) return;
   S.playBeat=currentBeat();
-  updateHeld(); meters(); placeHead();
+  updateHeld(); meters(); drawViz(); placeHead();
   requestAnimationFrame(tick);
 }
 function placeHead(){
@@ -631,7 +634,52 @@ function meters(){
     if(m._h!==h){ m._h=h; m.style.height=h+'%'; m.style.background=LV[i]>0.95?'#e04848':'#9ad17b'; }
   }
 }
-function resetMeters(){ LV=[]; METERS.forEach(m=>{ if(m){ m._h=0; m.style.height='0'; } }); }
+function resetMeters(){ LV=[]; METERS.forEach(m=>{ if(m){ m._h=0; m.style.height='0'; } }); vizIdle(); }
+
+/* ---------- visualizer (fills the space between the lanes and the faders) ---------- */
+const VZ={cv:null,g:null,w:0,h:0,dpr:1,bins:null,lvl:null,cols:[],edges:[],n:40};
+function vizSetup(){
+  VZ.cv=$('viz'); VZ.g=VZ.cv.getContext('2d');
+  VZ.lvl=new Float32Array(VZ.n);
+  const stops=[[127,179,230],[154,209,123],[224,176,72],[224,72,72]];
+  for(let i=0;i<VZ.n;i++){
+    const t=i/(VZ.n-1)*(stops.length-1), a=Math.min(stops.length-2,Math.floor(t)), f=t-a, A=stops[a], B=stops[a+1];
+    VZ.cols.push('rgb('+Math.round(A[0]+(B[0]-A[0])*f)+','+Math.round(A[1]+(B[1]-A[1])*f)+','+Math.round(A[2]+(B[2]-A[2])*f)+')');
+  }
+  const ro=new ResizeObserver(vizSize); ro.observe(VZ.cv); vizSize();
+}
+function vizSize(){
+  const r=VZ.cv.getBoundingClientRect(); VZ.dpr=window.devicePixelRatio||1;
+  VZ.w=Math.max(1,Math.round(r.width*VZ.dpr)); VZ.h=Math.max(1,Math.round(r.height*VZ.dpr));
+  VZ.cv.width=VZ.w; VZ.cv.height=VZ.h;
+  if(S.playing) drawViz(); else vizIdle();
+}
+function vizBins(an){
+  VZ.bins=new Uint8Array(an.frequencyBinCount); VZ.edges=[];
+  const nyq=an.context.sampleRate/2, lo=40, hi=16000, N=an.frequencyBinCount;
+  for(let i=0;i<=VZ.n;i++){ const f=lo*Math.pow(hi/lo,i/VZ.n); VZ.edges.push(Math.min(N-1,Math.max(1,Math.round(f/nyq*N)))); }
+}
+function vizBars(amp){
+  const g=VZ.g, w=VZ.w, h=VZ.h, n=VZ.n, gap=Math.max(2,Math.round(w/n*0.28)), bw=(w-gap*(n+1))/n, mid=h*0.62;
+  g.clearRect(0,0,w,h);
+  for(let i=0;i<n;i++){
+    const v=amp?VZ.lvl[i]:0, up=Math.max(2*VZ.dpr,v*mid*0.95), x=gap+i*(bw+gap);
+    g.globalAlpha=1; g.fillStyle=VZ.cols[i]; g.fillRect(x,mid-up,bw,up);
+    g.globalAlpha=0.28; g.fillRect(x,mid+2*VZ.dpr,bw,up*0.55);
+  }
+  g.globalAlpha=1;
+}
+function drawViz(){
+  if(!VZ.g || !LG) return;
+  const an=LG.an; if(!VZ.bins) vizBins(an);
+  an.getByteFrequencyData(VZ.bins);
+  for(let i=0;i<VZ.n;i++){
+    let m=0; for(let j=VZ.edges[i];j<=Math.max(VZ.edges[i],VZ.edges[i+1]-1);j++){ if(VZ.bins[j]>m) m=VZ.bins[j]; }
+    const v=m/255; VZ.lvl[i]=v>VZ.lvl[i]?v:VZ.lvl[i]*0.9;
+  }
+  vizBars(true);
+}
+function vizIdle(){ if(!VZ.g) return; if(VZ.lvl) VZ.lvl.fill(0); vizBars(false); }
 
 /* ---------- mic capture (shared by recording and delay measuring) ---------- */
 function latSec(){ if(S.lat!==null) return S.lat/1000; const c=ctx(); return (c.outputLatency||0)+(c.baseLatency||0)+4096/c.sampleRate; }
@@ -918,6 +966,7 @@ for(let i=0;i<12;i++){
   $('pads').appendChild(p);
 }
 padLabels();
+vizSetup();
 setupGrid();
 render();
 prefetch();
