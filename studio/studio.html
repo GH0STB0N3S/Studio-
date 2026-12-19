@@ -269,7 +269,7 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 /* ---- jiggle mode: hold to edit, X to remove ---- */
 @keyframes wig{from{transform:rotate(-1.4deg)}to{transform:rotate(1.4deg)}}
 @keyframes wigc{from{transform:rotate(-.6deg) translateY(-.5px)}to{transform:rotate(.6deg) translateY(.5px)}}
-body.wig #pads>.pad:not(.empty):not(.rec), body.wig .dtile.fxt{animation:wig .26s ease-in-out infinite alternate}
+body.wig #pads>.pad:not(.empty):not(.rec):not(.ext), body.wig .dtile.fxt{animation:wig .26s ease-in-out infinite alternate}
 body.wig .clip{animation:wigc .24s ease-in-out infinite alternate}
 .xb{position:absolute;left:-6px;top:-6px;width:22px;height:22px;border-radius:50%;background:#efe6d4;border:2px solid #111;display:flex;align-items:center;justify-content:center;z-index:6;box-shadow:0 2px 5px rgba(0,0,0,.6);touch-action:none}
 .xb svg{width:10px;height:10px;fill:none;stroke:#111;stroke-width:3.2;stroke-linecap:round}
@@ -307,6 +307,12 @@ body.nofx .frost{transition:none!important}
 #dpanel .dtile{touch-action:pan-y}
 #dpanel .dtile>span{white-space:pre-line;line-height:1.25}
 #dpanel .dtile.armed{transform:scale(1.06);transition:transform .12s}
+#pads>.pad.ext{--c:#efe6d4}
+#pads>.pad.ext.on{box-shadow:0 0 0 2px #efe6d4,0 0 14px rgba(239,230,212,.6)}
+#pads>.pad.ext>span{color:#f2ede4;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+#pads>.pad.ext.on>span{color:#111;text-shadow:none}
+.lab.sel .num{color:#111;background:#efe6d4;border-radius:6px;padding:0 5px;text-shadow:none}
+.lab.sel{box-shadow:inset 3px 0 0 #efe6d4}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -373,11 +379,12 @@ const ICON={
   chev:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   micI:'<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   xx:'<svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"/></svg>',
+  rep:'<svg viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h11"/><path d="M15 3l3 3-3 3"/><path d="M20 13v2a3 3 0 0 1-3 3H6"/><path d="M9 21l-3-3 3-3"/></svg>',
   dots:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'
 };
 const DEF_LANE=()=>({gain:1,muted:false,tone:1,pan:0,rev:0,echo:0,comp:false});
 const DEF_PAD=()=>({tune:0,cut:1,rev:false,mode:'hold'});
-const S={pads:Array(11).fill(null),padFx:{},micFx:null,filters:[],dw:{open:false,panel:null,edit:null,back:null},loop:new Set(),qsrcs:[],queued:null,name:'',bpm:120,swing:0,lat:null,lanes:[DEF_LANE(),DEF_LANE(),DEF_LANE(),DEF_LANE()],clips:[],sel:null,lane:0,tool:'select',playing:false,playBeat:0,startBeat:0,t0:0,srcs:[],undo:[],redo:[],clip:null,rec:null,hold:false,held:null,padOpts:[]};
+const S={selL:new Set([0]),pads:Array(11).fill(null),padFx:{},micFx:null,filters:[],dw:{open:false,panel:null,edit:null,back:null},loop:new Set(),qsrcs:[],queued:null,name:'',bpm:120,swing:0,lat:null,lanes:[DEF_LANE(),DEF_LANE(),DEF_LANE(),DEF_LANE()],clips:[],sel:null,lane:0,tool:'select',playing:false,playBeat:0,startBeat:0,t0:0,srcs:[],undo:[],redo:[],clip:null,rec:null,hold:false,held:null,padOpts:[]};
 let nid=1, AC=null, LG=null, mic=null;
 try{ const v=localStorage.getItem('studio_lat'); if(v!==null) S.lat=+v; }catch(e){}
 const $=id=>document.getElementById(id);
@@ -395,7 +402,7 @@ function padOpt(i){ return Object.assign(DEF_PAD(),S.padOpts[i]||{}); }
 /* ---------- history ---------- */
 function snapshot(){ return {clips:S.clips.map(c=>Object.assign({},c)), lanes:S.lanes.map(l=>Object.assign({},l))}; }
 function commit(prev){ S.undo.push(prev); if(S.undo.length>100) S.undo.shift(); S.redo=[]; touched(); render(); }
-function applySnap(s){ S.clips=s.clips.map(c=>Object.assign({},c)); S.lanes=s.lanes.map(l=>Object.assign({},l)); if(S.sel!==null && !S.clips.find(c=>c.id===S.sel)) S.sel=null; if(S.lane>=S.lanes.length) S.lane=0; applyLaneParams(); touched(); render(); }
+function applySnap(s){ S.clips=s.clips.map(c=>Object.assign({},c)); S.lanes=s.lanes.map(l=>Object.assign({},l)); if(S.sel!==null && !S.clips.find(c=>c.id===S.sel)) S.sel=null; if(S.lane>=S.lanes.length) S.lane=0; S.selL=new Set(Array.from(S.selL).filter(i=>i<S.lanes.length)); if(!S.selL.size) S.selL.add(S.lane); applyLaneParams(); touched(); render(); }
 function undo(){ if(!S.undo.length) return; S.redo.push(snapshot()); applySnap(S.undo.pop()); }
 function redo(){ if(!S.redo.length) return; S.undo.push(snapshot()); applySnap(S.redo.pop()); }
 
@@ -710,11 +717,14 @@ function lineUp(id){
 }
 
 /* ---------- lane selection ---------- */
-function selectLane(i){
-  S.lane=i;
-  document.querySelectorAll('.lab').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
-  document.querySelectorAll('.lane').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
-  document.querySelectorAll('.fcol').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
+/* S.lane is where pads and Mic record; S.selL is every selected lane (Repeat uses all of them) */
+function showLaneSel(){ ['.lab','.lane','.fcol'].forEach(q=>document.querySelectorAll(q).forEach(n=>n.classList.toggle('sel',S.selL.has(+n.dataset.i)))); }
+function selectLane(i){ S.lane=i; S.selL=new Set([i]); showLaneSel(); }
+/* tapping a lane number adds it to the selection, tapping it again takes it out */
+function toggleLane(i){
+  if(S.selL.has(i)){ if(S.selL.size>1){ S.selL.delete(i); if(S.lane===i) S.lane=Array.from(S.selL).pop(); } }
+  else { S.selL.add(i); S.lane=i; }
+  showLaneSel();
 }
 
 /* ---------- clip gestures ---------- */
@@ -891,12 +901,12 @@ function holdNode(node,fn){
 }
 function labelEl(i){
   const l=S.lanes[i];
-  const d=el('div','lab'+(S.lane===i?' sel':'')); d.dataset.i=i; d.style.height=LANE_H+'px';
+  const d=el('div','lab'+(S.selL.has(i)?' sel':'')); d.dataset.i=i; d.style.height=LANE_H+'px';
   const nm=el('span','num'); nm.textContent=String(i+1);
   const mb=el('button','mb'+(l.muted?' on':'')); mb.innerHTML=l.muted?ICON.mute:ICON.spk; mb.setAttribute('aria-label',l.muted?'Unmute lane':'Mute lane');
   mb.onclick=ev=>{ ev.stopPropagation(); const p=snapshot(); S.lanes[i].muted=!S.lanes[i].muted; applyLaneParams(); commit(p); };
   d.append(nm,mb);
-  d.addEventListener('pointerdown',e=>{ if(e.target.tagName!=='BUTTON') selectLane(i); });
+  d.addEventListener('pointerdown',e=>{ if(e.target.tagName!=='BUTTON') toggleLane(i); });
   holdNode(d,()=>laneMenu(i));
   return d;
 }
@@ -1007,9 +1017,10 @@ function play(){
   S.playing=true; S.startBeat=S.playBeat; S.t0=AC.currentTime;
   schedule(); requestAnimationFrame(tick); setBtns();
 }
-function halt(){ if(S.held) instUp(); if(S.playing){ S.playBeat=currentBeat(); S.playing=false; stopSrcs(); } resetMeters(); setBtns(); }
+function halt(){ if(S.rep) repUp(); if(S.held) instUp(); if(S.playing){ S.playBeat=currentBeat(); S.playing=false; stopSrcs(); } resetMeters(); setBtns(); }
 function stop(){
   if(S.rec){ toast('Let go of Mic first'); return; }
+  if(S.rep) repUp();
   if(S.held){ instUp(); }
   if(S.playing){ S.playBeat=currentBeat(); S.playing=false; stopSrcs(); }
   else S.playBeat=0;
@@ -1018,7 +1029,7 @@ function stop(){
 function tick(){
   if(!S.playing) return;
   S.playBeat=currentBeat();
-  loopTick(); updateHeld(); meters(); drawViz(); placeHead();
+  loopTick(); updateHeld(); repTick(); meters(); drawViz(); placeHead();
   requestAnimationFrame(tick);
 }
 function placeHead(){
@@ -1163,6 +1174,49 @@ function updateHeld(){
   const len=heldLen(h);
   if(len!==h.clip.len){ h.clip.len=len; const d=document.querySelector('[data-cid="'+h.clip.id+'"]'); if(d){ placeClip(h.clip,d); drawWave(h.clip,d.querySelector('polygon')); } }
 }
+/* ---------- Repeat pad: hold it and each selected lane keeps copying its last clip, starting where that lane's clips end ---------- */
+const REP_SLOT=6;
+function repDown(pad){
+  if(S.rep) return;
+  if(S.held) instUp();
+  ctx();
+  const lanes=[];
+  S.selL.forEach(i=>{ let last=null; S.clips.forEach(k=>{ if(k.lane===i && (!last || k.start+k.len>last.start+last.len)) last=k; }); if(last) lanes.push({last:last,tail:last.start+last.len,made:[]}); });
+  if(!lanes.length) toast('Nothing to repeat in the selected lanes');
+  if(!S.playing) play();
+  const h=head(); lanes.forEach(L=>{ if(L.tail<h) L.tail=Math.ceil(h-1e-6); });
+  S.rep={pad:pad,lanes:lanes,prev:snapshot()};
+  pad.classList.add('on');
+  repTick();
+}
+function repTick(){
+  const R=S.rep; if(!R || !S.playing) return;
+  const h=head(), r=loopRange(); let added=false;
+  R.lanes.forEach(L=>{
+    /* queue the next copy half a beat early so it starts exactly on time */
+    while(h>=L.tail-0.5 && !(r && L.tail+L.last.len>r.b) && L.tail<BEATS){
+      const f=Object.assign({},L.last,{start:L.tail}); delete f.id;
+      const k=newClip(f); S.clips.push(k);
+      L.made.push({clip:k,src:startClip(LG,k,h,AC.currentTime,false)}); L.tail+=k.len; added=true;
+    }
+  });
+  if(added) render();
+}
+function repUp(){
+  const R=S.rep; if(!R) return; S.rep=null;
+  R.pad.classList.remove('on');
+  const h=head(); let any=false;
+  R.lanes.forEach(L=>{
+    L.made.forEach(m=>{
+      const k=m.clip;
+      if(h<=k.start+1e-6){ S.clips=S.clips.filter(x=>x!==k); try{ if(m.src) m.src.stop(); }catch(e){} return; }
+      any=true;
+      const len=Math.max(1,Math.ceil(h-1e-6)-k.start);
+      if(len<k.len){ k.len=len; try{ if(m.src) m.src.stop(AC.currentTime+Math.max(0,(k.start+len-h)*spb())); }catch(e){} }
+    });
+  });
+  if(any) commit(R.prev); else render();
+}
 function instUp(){
   const h=S.held; if(!h) return;
   S.held=null; h.pad.classList.remove('on');
@@ -1207,6 +1261,7 @@ function padDown(e,i){
   try{ pad.setPointerCapture(e.pointerId); }catch(err){}
   if(S.wig) return;
   if(i===0){ recDown(pad); return; }
+  if(i===REP_SLOT){ repDown(pad); return; }
   const idx=S.pads[i-1];
   if(idx==null){ clearTimeout(padDown.t); padDown.t=setTimeout(()=>setWig(true),500); return; }
   instDown(pad,idx);
@@ -1214,6 +1269,7 @@ function padDown(e,i){
 function padUp(i){
   clearTimeout(padDown.t);
   if(i===0){ recUp(); return; }
+  if(i===REP_SLOT){ repUp(); return; }
   const idx=S.pads[i-1];
   if(idx!=null && S.held && S.held.i===idx && S.held.mode==='hold') instUp();
 }
@@ -1256,7 +1312,7 @@ function resetTo(p,name){
   S.clips=p.clips.map(k=>{ maxId=Math.max(maxId,k.id); return Object.assign({},k); });
   S.filters.forEach(f=>{ const n=parseInt(String(f.id).slice(1),10); if(n>maxId) maxId=n; });
   nid=Math.max(nid,maxId+1);
-  S.undo=[]; S.redo=[]; S.sel=null; S.lane=0; S.playBeat=0;
+  S.undo=[]; S.redo=[]; S.sel=null; S.lane=0; S.selL=new Set([0]); S.playBeat=0;
   applyLaneParams(); prefetch(); ensureAll(); padLabels(); render();
 }
 async function loadProject(n){
@@ -1324,7 +1380,7 @@ function buildMix(){
   const m=$('mix'); m.innerHTML=''; METERS=[];
   const row=el('div','mk'); m.appendChild(row);
   S.lanes.forEach((l,i)=>{
-    const col=el('div','mkc fcol'+(S.lane===i?' sel':'')); col.dataset.i=i; col.style.setProperty('--c',laneColor(i));
+    const col=el('div','mkc fcol'+(S.selL.has(i)?' sel':'')); col.dataset.i=i; col.style.setProperty('--c',laneColor(i));
     const tk=el('div','tk'), mt=el('div','mt');
     tk.append(el('div','lq2'),el('div','lq'),mt,el('div','frost'));
     const ticks=el('div','ticks'); [0,25,50,75,100].forEach(p=>{ const b=el('b'); b.style.bottom=p+'%'; ticks.appendChild(b); }); const d=el('b','d'); d.style.bottom=(100/1.5).toFixed(1)+'%'; ticks.appendChild(d);
@@ -1355,7 +1411,7 @@ function render(){
   grid.innerHTML=''; rul.innerHTML=''; labs.innerHTML='';
   labs.appendChild(el('div','sp'));
   S.lanes.forEach((l,i)=>{
-    const bg=el('div','lane'+(S.lane===i?' sel':'')); bg.dataset.i=i;
+    const bg=el('div','lane'+(S.selL.has(i)?' sel':'')); bg.dataset.i=i;
     bg.style.top=(i*LANE_H)+'px'; bg.style.height=LANE_H+'px';
     grid.appendChild(bg); labs.appendChild(labelEl(i));
   });
@@ -1372,8 +1428,11 @@ function render(){
 }
 const PADEL=[];
 function padLabels(){
+  /* the spot under Mic is Repeat; an instrument saved there moves to the first free pad */
+  if(S.pads[REP_SLOT-1]!=null){ const j=S.pads.findIndex((v,k)=>v==null&&k!==REP_SLOT-1); if(j>=0) S.pads[j]=S.pads[REP_SLOT-1]; S.pads[REP_SLOT-1]=null; }
   PADEL.forEach((pad,slot)=>{
     pad.innerHTML='';
+    if(slot===REP_SLOT){ pad.classList.remove('empty'); pad.classList.add('ext'); pad.innerHTML='<div class="frost"></div><span>'+ICON.rep+'</span><span style="font-weight:700">Repeat</span>'; return; }
     if(slot===0){
       pad.innerHTML='<div class="frost"></div><span>'+ICON.rec+'</span><span style="font-weight:700">Mic</span>';
       if(fxOf(S.micFx)){ const t=el('small'); t.textContent=fxName(S.micFx); pad.appendChild(t); }
@@ -1614,6 +1673,7 @@ function dropOn(item,t){
   if(item.type==='inst'){
     if(t.kind!=='pad') return;
     if(t.slot===0){ toast('That spot is for Mic'); return; }
+    if(t.slot===REP_SLOT){ toast('That spot is for Repeat'); return; }
     const old=S.pads.indexOf(item.idx); if(old>=0) S.pads[old]=null;
     S.pads[t.slot-1]=item.idx; addRecent(item.idx); ensureBuf(presetClip(item.idx)); padLabels(); toast(PRESETS[item.idx].name+' added');
   } else {
