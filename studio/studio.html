@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>MXR</title>
 <link rel="apple-touch-icon" href="icons/mxr-180.png">
 <link rel="icon" type="image/png" href="icons/mxr-192.png">
@@ -31,14 +31,14 @@ button.on{background:#2c3e55;border-color:#7fb3e6}
 #viz{flex:1 1 40px;min-height:40px;display:block;width:100%;border-top:1px solid #2a2a2e}
 #inner{display:flex;align-items:flex-start}
 #labels{position:sticky;left:0;z-index:4;width:64px;flex:none;background:#141417;border-right:1px solid #2a2a2e}
-.sp{height:22px;border-bottom:1px solid #2a2a2e}
+.sp{height:30px;border-bottom:1px solid #2a2a2e}
 .lab{position:relative;border-bottom:1px solid #2a2a2e;display:flex;flex-direction:column;justify-content:space-between;padding:8px 6px}
 .lab.sel{background:#1d2735}
 .lab .num{font-size:20px;font-weight:700}
 .mb{width:28px;height:24px;font-size:11px;align-self:flex-start;border-radius:7px}
 #gridcol{position:relative;flex:none}
-#ruler{position:relative;height:22px;border-bottom:1px solid #2a2a2e;background:#141417}
-.rt{position:absolute;top:0;height:22px;line-height:22px;font-size:10px;color:#8a8a92;padding-left:3px;border-left:1px solid #2a2a2e}
+#ruler{position:relative;height:30px;touch-action:pan-x;border-bottom:1px solid #2a2a2e;background:#141417}
+.rt{position:absolute;top:0;height:30px;line-height:30px;pointer-events:none;z-index:1;font-size:10px;color:#8a8a92;padding-left:3px;border-left:1px solid #2a2a2e}
 #grid{position:relative;background-image:repeating-linear-gradient(90deg,#24242a 0 1px,transparent 1px 44px),repeating-linear-gradient(90deg,#3a3a42 0 2px,transparent 2px 176px)}
 .lane{position:absolute;left:0;right:0;border-bottom:1px solid #2a2a2e}
 .lane.sel{background:rgba(127,179,230,.07)}
@@ -57,7 +57,7 @@ button.on{background:#2c3e55;border-color:#7fb3e6}
 .fmeter i{position:absolute;left:0;right:0;bottom:0;height:0;background:#9ad17b}
 .fnum{font-size:11px;color:#8a8a92}
 #pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,60px);gap:8px;padding:10px;border-top:1px solid #2a2a2e;flex:none}
-.pad{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;border-radius:10px;border:1px solid #3a3a40;background:#1c1c20;font-size:12px;color:#e9e9ec}
+.pad{touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;border-radius:10px;border:1px solid #3a3a40;background:#1c1c20;font-size:12px;color:#e9e9ec}
 .pad svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .pad.rec{background:#3a1616;border:2px solid #e04848;color:#f0a0a0}
 .pad.on{filter:brightness(1.6)}
@@ -175,6 +175,9 @@ body[data-f="futrb"] #bpm{-webkit-text-stroke:1.1px currentColor}
 
 .mb{display:flex;align-items:center;justify-content:center}
 .mb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;-webkit-text-stroke:0}
+.lp{position:absolute;top:0;height:100%;background:rgba(239,230,212,.10)}
+.lp.sel{background:rgba(239,230,212,.32)}
+.lpb{position:absolute;top:0;bottom:0;background:rgba(239,230,212,.06);border-left:1px solid rgba(239,230,212,.5);border-right:1px solid rgba(239,230,212,.5);pointer-events:none;z-index:0}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -216,7 +219,7 @@ body[data-f="futrb"] #bpm{-webkit-text-stroke:1.1px currentColor}
   <div id="toast"></div>
 </div>
 <script>
-const PXB=44, BEATS=64, LANE_H=72, MAXL=6;
+let PXB=44; const BEATS=64, LANE_H=72, MAXL=6;
 const INST_COL={Voice:'#e04848',Mike:'#e04848',Drums:'#7fb3e6',Kick:'#4f86e0',Snare:'#5fd6c4',Hat:'#9ad17b',Clap:'#d2dc62',Bass:'#b98ae8',Chords:'#e0b048',Riser:'#f0864f',Crash:'#e86fa0'};
 const LANE_COL=['#7fb3e6','#9ad17b','#e04848','#e0b048','#c792ea','#66d9c8'];
 const ICON={
@@ -235,7 +238,7 @@ const ICON={
 };
 const DEF_LANE=()=>({gain:1,muted:false,tone:1,pan:0,rev:0,echo:0,comp:false});
 const DEF_PAD=()=>({tune:0,cut:1,rev:false,mode:'hold'});
-const S={name:'',bpm:120,swing:0,lat:null,lanes:[DEF_LANE(),DEF_LANE(),DEF_LANE(),DEF_LANE()],clips:[],sel:null,lane:0,tool:'select',playing:false,playBeat:0,startBeat:0,t0:0,srcs:[],undo:[],redo:[],clip:null,rec:null,hold:false,held:null,padOpts:[]};
+const S={loop:new Set(),qsrcs:[],queued:null,name:'',bpm:120,swing:0,lat:null,lanes:[DEF_LANE(),DEF_LANE(),DEF_LANE(),DEF_LANE()],clips:[],sel:null,lane:0,tool:'select',playing:false,playBeat:0,startBeat:0,t0:0,srcs:[],undo:[],redo:[],clip:null,rec:null,hold:false,held:null,padOpts:[]};
 let nid=1, AC=null, LG=null, mic=null;
 try{ const v=localStorage.getItem('studio_lat'); if(v!==null) S.lat=+v; }catch(e){}
 const $=id=>document.getElementById(id);
@@ -352,8 +355,8 @@ function addTrim(c,d){
 function toneHz(t){ return 300*Math.pow(20000/300,t); }
 function makeIR(c){ const len=Math.floor(c.sampleRate*2.2), b=c.createBuffer(2,len,c.sampleRate); for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); } return b; }
 function buildGraph(c){
-  const lim=c.createDynamicsCompressor(); lim.threshold.value=-2; lim.knee.value=0; lim.ratio.value=20; lim.attack.value=0.003; lim.release.value=0.15; lim.connect(c.destination);
-  const out=c.createGain(); out.connect(lim);
+  const lim=c.createDynamicsCompressor(); lim.threshold.value=-3; lim.knee.value=3; lim.ratio.value=12; lim.attack.value=0.005; lim.release.value=0.2; lim.connect(c.destination);
+  const out=c.createGain(); out.gain.value=0.42; out.connect(lim);
   const an=c.createAnalyser(); an.fftSize=1024; an.smoothingTimeConstant=0.8; lim.connect(an);
   const conv=c.createConvolver(); conv.buffer=makeIR(c); const rg=c.createGain(); rg.gain.value=0.7; conv.connect(rg); rg.connect(out);
   const dl=c.createDelay(3), fb=c.createGain(); fb.gain.value=0.35; dl.connect(fb); fb.connect(dl); dl.connect(out);
@@ -383,7 +386,8 @@ function applyGraph(g){
   g.dl.delayTime.value=spb()*0.75;
 }
 function applyLaneParams(){ if(LG) applyGraph(LG); }
-function startClip(g,k,fromBeat,tAt,held){
+function startClip(g,k,fromBeat,tAt,held,until){
+  if(until!=null && k.start>=until) return null;
   const buf=getPlayBuf(k); if(!buf || k.lane>=g.lanes.length) return null;
   const c=g.c, sb=spb(), rate=rateOf(k), end=k.start+k.len;
   if(!held && end<=fromBeat) return null;
@@ -401,7 +405,7 @@ function startClip(g,k,fromBeat,tAt,held){
   cg.gain.setValueAtTime(env(when),when);
   if(k.fin && cs+fl>when) cg.gain.linearRampToValueAtTime(env(cs+fl),cs+fl);
   if(k.fout){ const fs=ce-fl; if(fs>when) cg.gain.setValueAtTime(env(fs),fs); cg.gain.linearRampToValueAtTime(0,ce); }
-  src.stop(ce);
+  src.stop(until!=null?Math.min(ce,tAt+(until-fromBeat)*sb):ce);
   return src;
 }
 
@@ -507,6 +511,7 @@ function onUp(){
   window.removeEventListener('pointercancel',onUp);
   if(!G) return;
   const g=G; G=null; clearTimeout(g.timer);
+  if(g.cancel){ applySnap(g.prev); return; }
   if(!g.moved){
     S.sel=(S.sel===g.id)?null:g.id;
     const c=S.clips.find(x=>x.id===g.id); if(c) selectLane(c.lane);
@@ -654,6 +659,41 @@ function labelEl(i){
 
 /* ---------- grid: tap to seek and pick a lane, hold for tools ---------- */
 let gh=null;
+function setupRuler(){
+  const rul=$('ruler'); let t=null;
+  rul.addEventListener('pointerdown',e=>{ t={x:e.clientX,y:e.clientY}; });
+  rul.addEventListener('pointerup',e=>{ if(!t) return; const moved=Math.hypot(e.clientX-t.x,e.clientY-t.y)>10; t=null; if(moved||PZ) return; const bar=Math.floor(beatAt(e.clientX)/4); if(bar>=0 && bar<BEATS/4) toggleBar(bar); });
+  rul.addEventListener('pointercancel',()=>{ t=null; });
+}
+let PZ=null;
+function setupPinch(){
+  const sc=$('scroll');
+  const two=e=>{ const a=e.touches[0], b=e.touches[1]; return {d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY), cx:(a.clientX+b.clientX)/2}; };
+  sc.addEventListener('touchstart',e=>{
+    if(e.touches.length!==2) return;
+    const m=two(e);
+    PZ={d0:m.d,p0:PXB,beat:beatAt(m.cx),cx:m.cx,raf:0};
+    if(G){ G.cancel=true; onUp(); }
+    if(gh){ clearTimeout(gh.t); gh=null; }
+  },{passive:true});
+  sc.addEventListener('touchmove',e=>{
+    if(!PZ || e.touches.length!==2) return;
+    e.preventDefault();
+    const m=two(e), np=Math.max(12,Math.min(132,PZ.p0*m.d/PZ.d0));
+    PZ.cx=m.cx;
+    if(Math.abs(np-PXB)>=0.5){ PXB=np; if(!PZ.raf) PZ.raf=requestAnimationFrame(applyZoom); }
+  },{passive:false});
+  const end=e=>{ if(PZ && e.touches.length<2){ const z=PZ; setTimeout(()=>{ if(PZ===z) PZ=null; },60); } };
+  sc.addEventListener('touchend',end); sc.addEventListener('touchcancel',end);
+  document.addEventListener('gesturestart',e=>e.preventDefault());
+  document.addEventListener('gesturechange',e=>e.preventDefault());
+}
+function applyZoom(){
+  if(!PZ) return; PZ.raf=0;
+  render();
+  const sc=$('scroll'), r=sc.getBoundingClientRect();
+  sc.scrollLeft=Math.max(0,$('labels').offsetWidth+PZ.beat*PXB-(PZ.cx-r.left));
+}
 function setupGrid(){
   const grid=$('grid');
   grid.addEventListener('pointerdown',e=>{
@@ -671,7 +711,8 @@ function setupGrid(){
   grid.addEventListener('pointercancel',()=>{ if(gh) clearTimeout(gh.t); gh=null; });
 }
 function seekAt(x){
-  const b=Math.max(0,Math.min(BEATS-1,Math.floor(beatAt(x))));
+  let b=Math.max(0,Math.min(BEATS-1,Math.floor(beatAt(x))));
+  if(!inLoop(b)) b=loopRange().a;
   if(S.playing){ stopSrcs(); S.playBeat=b; S.startBeat=b; S.t0=AC.currentTime; schedule(); }
   else S.playBeat=b;
   placeHead();
@@ -680,23 +721,45 @@ function seekAt(x){
 /* ---------- transport ---------- */
 function currentBeat(){ return S.startBeat+(AC.currentTime-S.t0)/spb(); }
 function head(){ return S.playing?currentBeat():S.playBeat; }
-function stopSrcs(){ S.srcs.forEach(s=>{ try{ s.stop(); }catch(e){} }); S.srcs=[]; }
+function stopSrcs(){ S.srcs.concat(S.qsrcs).forEach(s=>{ try{ s.stop(); }catch(e){} }); S.srcs=[]; S.qsrcs=[]; S.queued=null; }
+/* loop: the span from the first to the last selected bar */
+function loopRange(){ if(!S.loop.size) return null; let lo=Infinity,hi=-1; S.loop.forEach(b=>{ if(b<lo) lo=b; if(b>hi) hi=b; }); return {a:lo*4,b:(hi+1)*4}; }
+function inLoop(b){ const r=loopRange(); return !r || (b>=r.a && b<r.b); }
+function loopTick(){
+  const r=loopRange(); if(!r || !S.playing) return;
+  const tEnd=S.t0+(r.b-S.startBeat)*spb();
+  if(S.queued===null && AC.currentTime>tEnd-0.3){
+    S.queued=tEnd;
+    for(const k of S.clips){ if(S.held && S.held.clip===k) continue; const s2=startClip(LG,k,r.a,tEnd,false,r.b); if(s2) S.qsrcs.push(s2); }
+  }
+  if(S.queued!==null && AC.currentTime>=S.queued){ S.startBeat=r.a; S.t0=S.queued; S.queued=null; S.srcs=S.qsrcs; S.qsrcs=[]; }
+}
+function toggleBar(bar){
+  if(S.loop.has(bar)) S.loop.delete(bar); else S.loop.add(bar);
+  const r=loopRange();
+  if(S.playing){ const b=currentBeat(); stopSrcs(); S.startBeat=(r && !inLoop(b))?r.a:b; S.playBeat=S.startBeat; S.t0=AC.currentTime; schedule(); }
+  else if(r && !inLoop(S.playBeat)) S.playBeat=r.a;
+  render();
+  toast(r?('Loop: bars '+(r.a/4+1)+' to '+(r.b/4)):'Loop off');
+}
 function schedule(){
   ctx(); applyGraph(LG);
+  const r=loopRange();
   for(const k of S.clips){
     if(S.held && S.held.clip===k) continue;
-    const s=startClip(LG,k,S.startBeat,AC.currentTime,false);
+    const s=startClip(LG,k,S.startBeat,AC.currentTime,false,r?r.b:null);
     if(s) S.srcs.push(s); else if(!BUF.has(keyOf(k))) ensureBuf(k);
   }
 }
 function touched(){
   if(!S.playing) return;
-  const b=currentBeat();
+  let b=currentBeat(); if(!inLoop(b)) b=loopRange().a;
   stopSrcs(); S.playBeat=b; S.startBeat=b; S.t0=AC.currentTime; schedule();
 }
 function play(){
   if(S.playing) return;
   ctx();
+  if(!inLoop(S.playBeat)) S.playBeat=loopRange().a;
   S.playing=true; S.startBeat=S.playBeat; S.t0=AC.currentTime;
   schedule(); requestAnimationFrame(tick); setBtns();
 }
@@ -711,7 +774,7 @@ function stop(){
 function tick(){
   if(!S.playing) return;
   S.playBeat=currentBeat();
-  updateHeld(); meters(); drawViz(); placeHead();
+  loopTick(); updateHeld(); meters(); drawViz(); placeHead();
   requestAnimationFrame(tick);
 }
 function placeHead(){
@@ -850,15 +913,16 @@ function instDown(pad,i){
   pad.classList.add('on');
   render();
 }
+function heldLen(h){ const r=loopRange(); let n=Math.ceil(head()-1e-6)-h.qb; if(n<h.clip.len) n=h.clip.len; if(r && h.qb<r.b) n=Math.min(n,r.b-h.qb); return Math.max(1,n); }
 function updateHeld(){
   const h=S.held; if(!h) return;
-  const len=Math.max(1,Math.ceil(head()-1e-6)-h.qb);
+  const len=heldLen(h);
   if(len!==h.clip.len){ h.clip.len=len; const d=document.querySelector('[data-cid="'+h.clip.id+'"]'); if(d){ placeClip(h.clip,d); drawWave(h.clip,d.querySelector('polygon')); } }
 }
 function instUp(){
   const h=S.held; if(!h) return;
   S.held=null; h.pad.classList.remove('on');
-  h.clip.len=Math.max(1,Math.ceil(head()-1e-6)-h.qb);
+  h.clip.len=heldLen(h);
   try{ if(h.src) h.src.stop(); }catch(e){}
   commit(h.prev);
 }
@@ -871,7 +935,7 @@ async function recDown(pad){
   catch(err){ S.hold=false; pad.classList.remove('on'); toast('Mic blocked: '+err.name); return; }
   if(!S.hold){ pad.classList.remove('on'); if(mic){ mic.getTracks().forEach(t=>t.stop()); mic=null; } return; }
   if(!S.playing) play();
-  S.rec={cap:startCapture(c,mic),lane:S.lane,pad:pad};
+  S.rec={cap:startCapture(c,mic),lane:S.lane,pad:pad,sb0:S.startBeat,t00:S.t0};
 }
 function recUp(){
   S.hold=false;
@@ -881,7 +945,7 @@ function recUp(){
   if(mic){ mic.getTracks().forEach(t=>t.stop()); mic=null; }
   if(!data.length || r.cap.t0===null){ toast('Nothing recorded'); return; }
   const c=ctx(), sr=c.sampleRate, sb=spb();
-  let b0=S.startBeat+(r.cap.t0-latSec()-S.t0)/sb, skip=0;
+  let b0=r.sb0+(r.cap.t0-latSec()-r.t00)/sb, skip=0;
   if(b0<0){ skip=Math.round(-b0*sb*sr); b0=0; }
   const start=Math.floor(b0), pre=Math.round((b0-start)*sb*sr), body=data.length-skip;
   if(body<=0){ toast('Nothing recorded'); return; }
@@ -896,6 +960,7 @@ function recUp(){
 function padDown(e,i){
   e.preventDefault();
   const pad=e.currentTarget;
+  try{ pad.setPointerCapture(e.pointerId); }catch(err){}
   if(i===0){ recDown(pad); return; }
   if(i===10){ moreMenu(); return; }
   instDown(pad,i-1);
@@ -1030,6 +1095,11 @@ function render(){
     bg.style.top=(i*LANE_H)+'px'; bg.style.height=LANE_H+'px';
     grid.appendChild(bg); labs.appendChild(labelEl(i));
   });
+  const lr=loopRange();
+  if(lr){
+    for(let bar=lr.a/4;bar<lr.b/4;bar++){ const d=el('div','lp'+(S.loop.has(bar)?' sel':'')); d.style.left=(bar*4*PXB)+'px'; d.style.width=(4*PXB)+'px'; rul.appendChild(d); }
+    const band=el('div','lpb'); band.style.left=(lr.a*PXB)+'px'; band.style.width=((lr.b-lr.a)*PXB)+'px'; grid.appendChild(band);
+  }
   for(let b=0;b<BEATS;b+=4){ const t=el('span','rt'); t.style.left=(b*PXB)+'px'; t.textContent=String(b/4+1); rul.appendChild(t); }
   S.clips.forEach(c=>grid.appendChild(clipEl(c)));
   const ph=el('div','ph'); ph.id='ph'; grid.appendChild(ph);
@@ -1071,13 +1141,14 @@ for(let i=0;i<12;i++){
     p.addEventListener('pointerdown',e=>padDown(e,i));
     p.addEventListener('pointerup',()=>padUp(i));
     p.addEventListener('pointercancel',()=>padUp(i));
-    p.addEventListener('pointerleave',()=>padUp(i));
   }
   $('pads').appendChild(p);
 }
 padLabels();
 vizSetup();
 setupGrid();
+setupRuler();
+setupPinch();
 render();
 prefetch();
 toast('Tap a lane, then hold a pad');
