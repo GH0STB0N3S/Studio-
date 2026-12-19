@@ -136,7 +136,7 @@ button.on{background:rgba(239,230,212,.22);border-color:var(--cream)}
 .pad::before{translate:0 var(--y,52%);opacity:.6;animation:slosh 3.6s linear infinite;transition:translate .35s cubic-bezier(.3,1.4,.5,1)}
 .pad::after{translate:0 calc(var(--y,52%) + 6px);opacity:.38;animation:slosh 5.4s linear infinite reverse;filter:brightness(1.35);transition:translate .45s cubic-bezier(.3,1.4,.5,1)}
 .pad.on{--y:-6px;filter:none}
-@keyframes slosh{from{transform:translateX(0)}to{transform:translateX(120px)}}
+@keyframes slosh{from{transform:translateX(0)}to{transform:translateX(60px)}}
 .pad{border-color:color-mix(in srgb,var(--c,#efe6d4) 70%,transparent)}
 .pad>*{position:relative}
 .clip .cname{text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.6)}
@@ -355,8 +355,9 @@ body[data-bg="grille"] #scroll, body[data-bg="grille"] #mix, #mix, #scroll{backg
  -webkit-mask:linear-gradient(#000,#000) left top/22px 22px no-repeat,linear-gradient(#000,#000) right top/22px 22px no-repeat,linear-gradient(#000,#000) left bottom/22px 22px no-repeat,linear-gradient(#000,#000) right bottom/22px 22px no-repeat;
  mask:linear-gradient(#000,#000) left top/22px 22px no-repeat,linear-gradient(#000,#000) right top/22px 22px no-repeat,linear-gradient(#000,#000) left bottom/22px 22px no-repeat,linear-gradient(#000,#000) right bottom/22px 22px no-repeat}
 #pads>.pad.rec>span,#pads>.pad.ext>span{font-size:9.5px!important;letter-spacing:0!important}
-/* faders: still liquid with a fixed wave on top (no sideways slosh) */
-.lq,.lq2{animation:none!important;left:0!important;right:0!important}
+/* faders: the wave tile is 60px wide, so sliding exactly one tile loops seamlessly and the layers' sides never enter the tube */
+.lq{animation:slosh 1.7s linear infinite!important}
+.lq2{animation:slosh 2.6s linear infinite reverse!important}
 /* phones held sideways: ask to turn back upright (iPhone web apps cannot lock rotation) */
 #rot{font-family:var(--ff);display:none;position:fixed;inset:0;z-index:99999;background:#0b0b0e;color:#efe6d4;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:14px;letter-spacing:1px;text-align:center}
 #rot svg{width:54px;height:54px;fill:none;stroke:#efe6d4;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
