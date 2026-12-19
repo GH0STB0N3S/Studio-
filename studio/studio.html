@@ -1476,7 +1476,8 @@ const kshort=(k,v)=>k==='voice'?(v>0.04?'F ':v<-0.04?'M ':'')+Math.round(Math.ab
 function setWig(on){
   if(!!S.wig===on) return; S.wig=on; document.body.classList.toggle('wig',on);
   if(on){ if(S.held) instUp(); toast('Tap X to remove. Tap Done when finished'); }
-  render(); padLabels(); if(S.dw.panel==='filter') setPanel('filter');
+  render(); padLabels();
+  if(S.dw.panel==='filter'){ if(DG) DG.refresh=true; else setPanel('filter'); }
 }
 function xBadge(fn){
   const b=el('div','xb'); b.innerHTML=ICON.xx;
@@ -1510,7 +1511,8 @@ function beginDrag(item,e,src){
     $('ghost').style.display='none'; $('drawer').classList.remove('dragging');
     if(d.target&&d.target.el) d.target.el.classList.remove('drop');
     clearTimeout(ht);
-    if(!d.active){ if(ev.type==='pointerup' && !d.hold && !S.wig) tapItem(d.item); return; }
+    if(!d.active){ if(ev.type==='pointerup' && !d.hold && !S.wig) tapItem(d.item); else if(d.refresh && S.dw.panel==='filter') setPanel('filter'); return; }
+    if(d.refresh && ev.type!=='pointerup' && S.dw.panel==='filter') setPanel('filter');
     if(ev.type==='pointerup') dropOn(d.item,d.target);
   };
   src.addEventListener('pointermove',mv); src.addEventListener('pointerup',up); src.addEventListener('pointercancel',up);
