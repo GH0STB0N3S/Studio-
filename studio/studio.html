@@ -440,7 +440,7 @@ function reverseBuf(b){ const n=ctx().createBuffer(b.numberOfChannels,b.length,b
 const PROC=new Map();
 function getPlayBuf(c){
   const k=keyOf(c); let b=BUF.get(k), pk=k; if(!b) return null;
-  const f=c.kind==='voice'&&fxOf(c.fx);
+  const f=c.kind==='voice'&&fxOf(effFxId(c));
   if(f && f.kind==='mic' && (f.mic.voice||f.mic.age)){ pk=k+'|'+f.mic.voice+'|'+f.mic.age; if(!PROC.has(pk)) PROC.set(pk,processVoice(b,f.mic.voice,f.mic.age)); b=PROC.get(pk); }
   if(!c.rev) return b;
   if(!REVB.has(pk)) REVB.set(pk,reverseBuf(b));
@@ -541,13 +541,33 @@ const FX_MIC=[['voice','Voice',-1,1,0],['age','Age',-1,1,0],['clarity','Clarity'
 const FX_FMT={voice:v=>v<-0.04?'male '+pct(-v):v>0.04?'female '+pct(v):'natural', age:v=>v<-0.04?'younger '+pct(-v):v>0.04?'older '+pct(v):'as is'};
 function newFilter(){ let n=1; while(S.filters.some(f=>f.name==='F'+n)) n++; const f={id:'f'+(nid++),name:'F'+n,kind:'inst',inst:{},mic:{}}; FX_INST.forEach(d=>{ f.inst[d[0]]=d[4]; }); FX_MIC.forEach(d=>{ f.mic[d[0]]=d[4]; }); S.filters.push(f); return f; }
 const fxOf=id=>id?S.filters.find(f=>f.id===id):null;
+function effFxId(k){ if(fxOf(k.fx)) return k.fx; if(k.kind==='voice') return fxOf(S.micFx)?S.micFx:null; const i=PRESETS.findIndex(p=>p.name===k.name); return (i>=0&&fxOf(S.padFx[i]))?S.padFx[i]:null; }
+function fxIsBlank(f){ const P=f.kind==='mic'?f.mic:f.inst, D=f.kind==='mic'?FX_MIC:FX_INST; return D.every(d=>Math.abs((P[d[0]]||0)-d[4])<1e-6); }
 const fxName=id=>{ const f=fxOf(id); return f?f.name:''; };
-/* voice changer: time-domain pitch shift that keeps the length (60 ms grains, 4x overlap) */
+/* voice changer: WSOLA time-stretch (seams matched by waveform similarity), then resample back to the original length */
+function wsola(x,alpha){
+  const N=1024, Hs=512, Ha=Hs/alpha, D=256, n=x.length, outLen=Math.floor(n*alpha)+N, out=new Float32Array(outLen), w=new Float32Array(N);
+  for(let j=0;j<N;j++) w[j]=0.5-0.5*Math.cos(2*Math.PI*j/N);
+  let prev=0, k=0;
+  for(;;){
+    const op=k*Hs; if(op+N>outLen) break;
+    let pos;
+    if(k===0) pos=0;
+    else {
+      const nom=Math.round(k*Ha), tgt=prev+Hs; let best=-Infinity; pos=nom;
+      const lo=Math.max(0,nom-D), hi=Math.min(n-N-1,nom+D);
+      if(lo>hi) break;
+      for(let c=lo;c<=hi;c+=4){ let sc=0; for(let j=0;j<N;j+=4){ const t=tgt+j<n?x[tgt+j]:0; sc+=x[c+j]*t; } if(sc>best){ best=sc; pos=c; } }
+    }
+    if(pos+N>=n) break;
+    for(let j=0;j<N;j++) out[op+j]+=x[pos+j]*w[j];
+    prev=pos; k++;
+  }
+  return out;
+}
 function pitchShift(inp,semis){
-  const r=Math.pow(2,semis/12), n=inp.length, G=2048, H=G>>2, out=new Float32Array(n), nm=new Float32Array(n), w=new Float32Array(G);
-  for(let j=0;j<G;j++) w[j]=0.5-0.5*Math.cos(2*Math.PI*j/(G-1));
-  for(let o=0;o<n;o+=H){ const c=o+G/2; for(let j=0;j<G && o+j<n;j++){ const p=c+(j-G/2)*r; if(p<0||p>=n-1) continue; const i0=p|0, fr=p-i0; out[o+j]+=(inp[i0]+(inp[i0+1]-inp[i0])*fr)*w[j]; nm[o+j]+=w[j]; } }
-  for(let i=0;i<n;i++) if(nm[i]>1e-3) out[i]/=nm[i];
+  const r=Math.pow(2,semis/12), n=inp.length, st=wsola(inp,r), out=new Float32Array(n);
+  for(let i=0;i<n;i++){ const p=i*r, i0=p|0; if(i0+1>=st.length) break; const fr=p-i0; out[i]=st[i0]+(st[i0+1]-st[i0])*fr; }
   return out;
 }
 function processVoice(b,voice,age){
@@ -566,7 +586,7 @@ function curve(kind,a){
   CURVES.set(key,c); return c;
 }
 function fxChain(g,k,node,src){
-  const f=fxOf(k.fx); if(!f) return node;
+  const f=fxOf(effFxId(k)); if(!f) return node;
   const c=g.c, P=f.kind==='mic'?f.mic:f.inst;
   const bq=(type,freq,gain,q)=>{ const b=c.createBiquadFilter(); b.type=type; b.frequency.value=freq; if(gain!=null) b.gain.value=gain; if(q!=null) b.Q.value=q; node.connect(b); node=b; };
   const ws=cv=>{ const w=c.createWaveShaper(); w.curve=cv; node.connect(w); node=w; };
@@ -621,7 +641,7 @@ function clipEl(c){
   const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');
   poly.setAttribute('fill','rgba(255,255,255,.75)');
   svg.appendChild(poly); d.appendChild(svg); drawWave(c,poly);
-  const nm=el('span','cname'); nm.textContent=c.name+(fxOf(c.fx)?' + '+fxName(c.fx):''); d.appendChild(nm);
+  const nm=el('span','cname'); nm.textContent=c.name+(effFxId(c)?' + '+fxName(effFxId(c)):''); d.appendChild(nm);
   d.addEventListener('pointerdown',ev=>onClipDown(ev,c.id));
   if(S.wig){ d.style.animationDelay=(-(c.id%7)*0.04)+'s'; d.appendChild(xBadge(()=>deleteClip(c.id))); }
   return d;
@@ -1094,7 +1114,7 @@ function instDown(pad,i){
   if(!S.playing) play();
   const qb=Math.ceil(head()-1e-6);
   const prev=snapshot();
-  const clip=newClip(Object.assign(proto,{lane:S.lane,start:qb,len:o.mode==='one'?4:1,tune:o.tune,cut:o.cut,rev:o.rev,fx:S.padFx[i]||null}));
+  const clip=newClip(Object.assign(proto,{lane:S.lane,start:qb,len:o.mode==='one'?4:1,tune:o.tune,cut:o.cut,rev:o.rev,fx:null}));
   S.clips.push(clip);
   if(o.mode==='one'){ commit(prev); pad.classList.add('on'); setTimeout(()=>pad.classList.remove('on'),150); return; }
   const src=startClip(LG,clip,head(),AC.currentTime,true);
@@ -1143,7 +1163,7 @@ function recUp(){
   buf.getChannelData(0).set(data.subarray(skip,skip+Math.min(body,len-pre)),pre);
   const vid=nid++; BUF.set('v'+vid,buf);
   const prev=snapshot();
-  S.clips.push(newClip({kind:'voice',vid:vid,lane:r.lane,start:start,len:beats,name:'Voice',fx:fxOf(S.micFx)?S.micFx:null}));
+  S.clips.push(newClip({kind:'voice',vid:vid,lane:r.lane,start:start,len:beats,name:'Voice',fx:null}));
   commit(prev);
 }
 function padDown(e,i){
@@ -1403,7 +1423,7 @@ function editPanel(pn){
     add(kgi);
     add(seg([['hold','Hold'],['loop','Loop'],['one','One-shot']],o.mode,m=>{ save({mode:m}); editPanel(clearPanel()); }));
     btn('Reverse: '+onoff(o.rev),()=>{ save({rev:!o.rev}); editPanel(clearPanel()); });
-    if(fxOf(S.padFx[i])) btn('Remove filter '+fxName(S.padFx[i]),()=>{ delete S.padFx[i]; padLabels(); editPanel(clearPanel()); });
+    if(fxOf(S.padFx[i])) btn('Remove filter '+fxName(S.padFx[i]),()=>{ delete S.padFx[i]; padLabels(); touched(); render(); editPanel(clearPanel()); });
     const slot=S.pads.indexOf(i);
     if(slot>=0) btn('Remove from pads',()=>{ S.pads[slot]=null; delete S.padFx[i]; padLabels(); editPanel(clearPanel()); });
     else btn('Add to pads',()=>{ const e=S.pads.indexOf(null); if(e<0){ toast('Pads are full'); return; } S.pads[e]=i; padLabels(); editPanel(clearPanel()); });
@@ -1524,10 +1544,11 @@ function dropOn(item,t){
   } else {
     const f=fxOf(item.id); if(!f) return;
     if(t.kind==='pad'){
-      if(t.slot===0){ S.micFx=f.id; toast(f.name+' on Mic: new recordings use it'); }
-      else { const i=S.pads[t.slot-1]; if(i==null){ toast('Drop it on a pad that has an instrument'); return; } S.padFx[i]=f.id; toast(f.name+' on '+PRESETS[i].name); }
-      padLabels();
-    } else if(t.kind==='clip'){ setClip(t.id,{fx:f.id}); toast(f.name+' on that clip'); }
+      const blank=fxIsBlank(f)?' (no settings yet: drag it onto Edit)':'';
+      if(t.slot===0){ S.micFx=f.id; toast(f.name+' on Mic'+blank); }
+      else { const i=S.pads[t.slot-1]; if(i==null){ toast('Drop it on a pad that has an instrument'); return; } S.padFx[i]=f.id; toast(f.name+' on all '+PRESETS[i].name+blank); }
+      padLabels(); touched(); render();
+    } else if(t.kind==='clip'){ setClip(t.id,{fx:f.id}); toast(f.name+' on that clip'+(fxIsBlank(f)?' (no settings yet: drag it onto Edit)':'')); }
   }
   if(fromEdit){ S.dw.edit=null; setPanel(S.dw.back||'edit'); }
   else if(S.dw.panel) setPanel(S.dw.panel);
