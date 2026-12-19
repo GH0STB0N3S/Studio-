@@ -298,6 +298,10 @@ body.dragging #lava i,body.dragging .clip::before,body.dragging .clip::after,bod
 body.freeze .frost{opacity:1}
 body.melting .frost{transition-duration:.25s}
 body.nofx .frost{transition:none!important}
+.dtabs{display:flex;gap:6px;overflow-x:auto;margin:0 -10px 10px 0;padding:0 10px 2px 0;scrollbar-width:none;touch-action:pan-x}
+.dtabs::-webkit-scrollbar{display:none}
+#dpanel .dchip{flex:none;height:auto;padding:6px 10px;border-radius:12px;font-size:10px;letter-spacing:1px;border:1.5px solid rgba(239,230,212,.35);color:#efe6d4;background:transparent;margin:0}
+#dpanel .dchip.on{border-color:var(--c);background:var(--c);color:#111}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -390,55 +394,62 @@ function applySnap(s){ S.clips=s.clips.map(c=>Object.assign({},c)); S.lanes=s.la
 function undo(){ if(!S.undo.length) return; S.redo.push(snapshot()); applySnap(S.undo.pop()); }
 function redo(){ if(!S.redo.length) return; S.undo.push(snapshot()); applySnap(S.redo.pop()); }
 
-/* ---------- sounds ---------- */
-function noiseSrc(o,dur){ const b=o.createBuffer(1,Math.ceil(o.sampleRate*dur),o.sampleRate); const d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; const s=o.createBufferSource(); s.buffer=b; return s; }
-function kick(o,t){ const os=o.createOscillator(), g=o.createGain(); os.frequency.setValueAtTime(150,t); os.frequency.exponentialRampToValueAtTime(40,t+0.12); g.gain.setValueAtTime(1,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.35); os.connect(g).connect(o.destination); os.start(t); os.stop(t+0.4); }
-function snare(o,t){
-  const n=noiseSrc(o,0.3), f=o.createBiquadFilter(), g=o.createGain();
-  f.type='bandpass'; f.frequency.value=1800; g.gain.setValueAtTime(0.6,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.2);
-  n.connect(f).connect(g).connect(o.destination); n.start(t); n.stop(t+0.3);
-  const os=o.createOscillator(), og=o.createGain();
-  os.frequency.value=190; og.gain.setValueAtTime(0.4,t); og.gain.exponentialRampToValueAtTime(0.001,t+0.12);
-  os.connect(og).connect(o.destination); os.start(t); os.stop(t+0.15);
-}
-function hat(o,t){ const n=noiseSrc(o,0.1), f=o.createBiquadFilter(), g=o.createGain(); f.type='highpass'; f.frequency.value=7000; g.gain.setValueAtTime(0.25,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.05); n.connect(f).connect(g).connect(o.destination); n.start(t); n.stop(t+0.1); }
-function clap(o,t){
-  for(let k=0;k<3;k++){ const s=t+k*0.01, n=noiseSrc(o,0.03), f=o.createBiquadFilter(), g=o.createGain(); f.type='bandpass'; f.frequency.value=1200; g.gain.setValueAtTime(0.5,s); g.gain.exponentialRampToValueAtTime(0.001,s+0.02); n.connect(f).connect(g).connect(o.destination); n.start(s); n.stop(s+0.03); }
-  const n=noiseSrc(o,0.25), f=o.createBiquadFilter(), g=o.createGain(); f.type='bandpass'; f.frequency.value=1200; g.gain.setValueAtTime(0.4,t+0.03); g.gain.exponentialRampToValueAtTime(0.001,t+0.18); n.connect(f).connect(g).connect(o.destination); n.start(t+0.03); n.stop(t+0.25);
-}
-function bass(o,t,f,d){ const os=o.createOscillator(), lp=o.createBiquadFilter(), g=o.createGain(); os.type='sawtooth'; os.frequency.value=f; lp.type='lowpass'; lp.frequency.value=500; g.gain.setValueAtTime(0.35,t); g.gain.exponentialRampToValueAtTime(0.001,t+d); os.connect(lp).connect(g).connect(o.destination); os.start(t); os.stop(t+d+0.05); }
-function chord(o,t,fs,d){ fs.forEach(f=>{ const os=o.createOscillator(), g=o.createGain(); os.type='triangle'; os.frequency.value=f; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.12,t+0.03); g.gain.setValueAtTime(0.12,t+d-0.1); g.gain.exponentialRampToValueAtTime(0.001,t+d); os.connect(g).connect(o.destination); os.start(t); os.stop(t+d+0.05); }); }
-function riser(o,t,d){ const n=noiseSrc(o,d), f=o.createBiquadFilter(), g=o.createGain(); f.type='bandpass'; f.Q.value=1; f.frequency.setValueAtTime(200,t); f.frequency.exponentialRampToValueAtTime(6000,t+d); g.gain.setValueAtTime(0.001,t); g.gain.exponentialRampToValueAtTime(0.5,t+d); n.connect(f).connect(g).connect(o.destination); n.start(t); n.stop(t+d); }
-function crash(o,t,d){ const n=noiseSrc(o,d), f=o.createBiquadFilter(), g=o.createGain(); f.type='highpass'; f.frequency.value=3000; g.gain.setValueAtTime(0.5,t); g.gain.exponentialRampToValueAtTime(0.001,t+d); n.connect(f).connect(g).connect(o.destination); n.start(t); n.stop(t+d); }
-
-/* Drum pads are 16-step patterns (editable). Other pads are one-bar phrases. */
-const ROWS=['k','s','h','c'], ROWN={k:'Kick',s:'Snare',h:'Hat',c:'Clap'}, HIT={k:kick,s:snare,h:hat,c:clap};
+/* ---------- sounds: real instrument samples from VCSL (CC0, Versilian Studios), built into one-bar loops here so they fit any tempo ---------- */
+const CAT=/*CAT*/{"loops":[{"name":"Drums","sub":"Steps","grp":"Drums","col":"#7fb3e6","steps":1},{"name":"Kick","sub":"Steps","grp":"Drums","col":"#4f86e0","steps":1},{"name":"Snare","sub":"Steps","grp":"Drums","col":"#5fd6c4","steps":1},{"name":"Hat","sub":"Steps","grp":"Drums","col":"#9ad17b","steps":1},{"name":"Clap","sub":"Steps","grp":"Drums","col":"#d2dc62","steps":1},{"name":"Bass","sub":"FM Synth","grp":"Synth","col":"#b98ae8","notes":[[0.0,"fmpianog1vl2",0.9,1.0,1.6,0.06],[3.0,"fmpianog1vl2",0.9,1.0,0.8,0.06],[4.0,"fmpianoc2vl2",0.9,0.0,1.6,0.06],[8.0,"fmpianoe1vl2",0.9,1.0,1.6,0.06],[11.0,"fmpianoe1vl2",0.9,1.0,0.8,0.06],[12.0,"fmpianog1vl2",0.9,-1.0,1.6,0.06],[14.0,"fmpianoe1vl2",0.9,0.0,1.6,0.06]]},{"name":"Chords","sub":"Piano","grp":"Keys","col":"#e0b048","notes":[[0.0,"upright1susg2vl2rr1",0.42,2.0,7.6,0.25],[0.0,"upright1susg3vl2rr1",0.42,-3.0,7.6,0.25],[0.0,"upright1susg3vl2rr1",0.42,0.0,7.6,0.25],[0.0,"upright1susc4vl2rr1",0.42,-1.0,7.6,0.25],[0.0,"upright1susc4vl2rr1",0.42,0.0,7.6,0.25],[8.0,"upright1susg2vl2rr1",0.42,-2.0,7.6,0.25],[8.0,"upright1susc3vl2rr1",0.42,0.0,7.6,0.25],[8.0,"upright1susg3vl2rr1",0.42,-3.0,7.6,0.25],[8.0,"upright1susg3vl2rr1",0.42,2.0,7.6,0.25]]},{"name":"Riser","sub":"Cymbal","grp":"FX","col":"#f0864f","notes":[[16.0,"suscymb1cresc2s",1.0,0.0,0,0,1.72]]},{"name":"Crash","sub":"Cymbal","grp":"Drums","col":"#e86fa0","notes":[[0.0,"cymbalcrash1ff2",1.0,0.0,8.0,0.4]]},{"name":"Boom Bap","sub":"Kit","grp":"Drums","col":"#7fb3e6","notes":[[0.0,"cajonhit1frr1",1.0,0.0,0,0],[7.0,"cajonhit1frr2",1.0,0.0,0,0],[10.0,"cajonhit1frr1",1.0,0.0,0,0],[4.0,"snare2hitsnv5rr1mid",0.9,0.0,0,0],[12.0,"snare2hitsnv5rr2mid",0.9,0.0,0,0],[15.0,"snare2hitsnv3rr1mid",0.25,0.0,0,0],[0.0,"hihathitcv3rr1mid",0.55,0.0,0,0],[2.0,"hihathitcv2rr2mid",0.55,0.0,0,0],[4.0,"hihathitcv3rr1mid",0.55,0.0,0,0],[6.0,"hihathitcv2rr2mid",0.55,0.0,0,0],[8.0,"hihathitcv3rr1mid",0.55,0.0,0,0],[10.0,"hihathitcv2rr2mid",0.55,0.0,0,0],[12.0,"hihathitcv3rr1mid",0.55,0.0,0,0],[14.0,"hihathitcv2rr2mid",0.55,0.0,0,0]]},{"name":"Hats","sub":"Groove","grp":"Drums","col":"#7fb3e6","notes":[[0.0,"hihathitcv4rr1mid",0.75,0.0,0,0],[1.0,"hihathitcv1rr2mid",0.45,0.0,0,0],[2.0,"hihathitcv2rr1mid",0.6,0.0,0,0],[3.0,"hihathitcv1rr2mid",0.45,0.0,0,0],[4.0,"hihathitcv4rr1mid",0.75,0.0,0,0],[5.0,"hihathitcv1rr2mid",0.45,0.0,0,0],[6.0,"hihathitcv2rr1mid",0.6,0.0,0,0],[7.0,"hihathitcv1rr2mid",0.45,0.0,0,0],[8.0,"hihathitcv4rr1mid",0.75,0.0,0,0],[9.0,"hihathitcv1rr2mid",0.45,0.0,0,0],[10.0,"hihathitcv2rr1mid",0.6,0.0,0,0],[11.0,"hihathitcv1rr2mid",0.45,0.0,0,0],[12.0,"hihathitcv4rr1mid",0.75,0.0,0,0],[13.0,"hihathitcv1rr2mid",0.45,0.0,0,0],[14.0,"hihathitorr1mid",0.45,0.0,2.0,0.05]]},{"name":"Shaker","sub":"16ths","grp":"Perc","col":"#5fd6c4","notes":[[0.0,"midshakerdoubledownrr1",0.9,0.0,0,0],[1.0,"midshakerdoubleuprr1",0.5,0.0,0,0],[2.0,"midshakerdoubledownrr2",0.7,0.0,0,0],[3.0,"midshakerdoubleuprr2",0.5,0.0,0,0],[4.0,"midshakerdoubledownrr1",0.9,0.0,0,0],[5.0,"midshakerdoubleuprr1",0.5,0.0,0,0],[6.0,"midshakerdoubledownrr2",0.7,0.0,0,0],[7.0,"midshakerdoubleuprr2",0.5,0.0,0,0],[8.0,"midshakerdoubledownrr1",0.9,0.0,0,0],[9.0,"midshakerdoubleuprr1",0.5,0.0,0,0],[10.0,"midshakerdoubledownrr2",0.7,0.0,0,0],[11.0,"midshakerdoubleuprr2",0.5,0.0,0,0],[12.0,"midshakerdoubledownrr1",0.9,0.0,0,0],[13.0,"midshakerdoubleuprr1",0.5,0.0,0,0],[14.0,"midshakerdoubledownrr2",0.7,0.0,0,0],[15.0,"midshakerdoubleuprr2",0.5,0.0,0,0]]},{"name":"Claps","sub":"Backbeat","grp":"Perc","col":"#5fd6c4","notes":[[4.0,"claprr1",1.0,0.0,0,0],[4.08,"claprr2",0.6,0.0,0,0],[12.0,"claprr2",1.0,0.0,0,0],[12.08,"claprr3",0.6,0.0,0,0],[15.0,"claprr3",0.35,0.0,0,0]]},{"name":"Conga","sub":"Groove","grp":"Perc","col":"#5fd6c4","notes":[[0.0,"congahitnv1rr1sum",0.8,0.0,0,0],[3.0,"congahitnv2rr2sum",0.9,0.0,0,0],[6.0,"congahitnv2rr1sum",0.9,0.0,0,0],[8.0,"congahitnv1rr1sum",0.8,0.0,0,0],[10.0,"quintohitfm1v1rr1sum",0.7,0.0,0,0],[11.0,"congahitnv2rr2sum",0.85,0.0,0,0],[14.0,"congahitnv2rr1sum",0.9,0.0,0,0],[15.0,"quintohitfm1v2rr1sum",0.6,0.0,0,0]]},{"name":"Bongo","sub":"Groove","grp":"Perc","col":"#5fd6c4","notes":[[0.0,"bongohhit1v2rr1mid",0.9,0.0,0,0],[2.0,"bongolhit1v1rr1mid",0.8,0.0,0,0],[3.0,"bongohhit1v2rr2mid",0.6,0.0,0,0],[4.0,"bongohhit1v2rr1mid",0.9,0.0,0,0],[6.0,"bongolhit1v1rr1mid",0.8,0.0,0,0],[8.0,"bongohhit1v2rr1mid",0.9,0.0,0,0],[10.0,"bongolhit1v1rr1mid",0.8,0.0,0,0],[11.0,"bongohhit1v2rr2mid",0.6,0.0,0,0],[12.0,"bongohhit1v2rr1mid",0.9,0.0,0,0],[14.0,"bongolhit1v1rr1mid",0.9,0.0,0,0],[15.0,"bongohhit1v2rr2mid",0.5,0.0,0,0]]},{"name":"Kalimba","sub":"Riff","grp":"Mallets","col":"#9ad17b","notes":[[0.0,"mbira3pluckmaina4k250100rr2",0.8,-1.0,0,0],[2.0,"mbira3pluckmainb4k2350100rr2",0.8,1.0,0,0],[4.0,"mbira3pluckmaine5k2550100rr2",0.8,0.0,0,0],[6.0,"mbira3pluckmainc5k2450100rr2",0.8,1.0,0,0],[8.0,"mbira3pluckmainb4k2350100rr2",0.8,1.0,0,0],[10.0,"mbira3pluckmaina4k250100rr2",0.8,-1.0,0,0],[12.0,"mbira3pluckmaing4k2250100rr2",0.8,0.0,0,0],[14.0,"mbira3pluckmainf4k2150100rr2",0.8,-1.0,0,0]]},{"name":"Vibes","sub":"Chords","grp":"Mallets","col":"#9ad17b","notes":[[0.0,"vibessoftb3v2rr1main",0.4,-2.0,7.7,0.3],[0.0,"vibessoftb3v2rr1main",0.4,1.0,7.7,0.3],[0.0,"vibessoftf4v2rr1main",0.4,-1.0,7.7,0.3],[0.0,"vibessofta4v2rr1main",0.4,-2.0,7.7,0.3],[8.0,"vibessoftc3v2rr1main",0.4,2.0,7.7,0.3],[8.0,"vibessofte3v2rr1main",0.4,1.0,7.7,0.3],[8.0,"vibessoftb3v2rr1main",0.4,-2.0,7.7,0.3],[8.0,"vibessoftb3v2rr1main",0.4,1.0,7.7,0.3],[8.0,"vibessoftf4v2rr1main",0.4,-1.0,7.7,0.3]]}],"kit":{"k":[["cajonhit1frr1",1.0],["cajonhit1frr2",1.0]],"s":[["snare2hitsnv5rr1mid",0.9],["snare2hitsnv5rr2mid",0.9]],"h":[["hihathitcv3rr1mid",0.55],["hihathitcv3rr2mid",0.55]],"c":[["claprr1",1.0],["claprr2",1.0],["claprr3",1.0]]}}/*CAT*/;
+const ROWS=['k','s','h','c'], ROWN={k:'Kick',s:'Snare',h:'Hat',c:'Clap'};
 function bits(list){ let s=''; for(let i=0;i<16;i++) s+=(list.indexOf(i)>=0)?'1':'0'; return s; }
 const EVEN=[0,2,4,6,8,10,12,14], NONE=[];
 function P(k,s,h,c){ return {k:bits(k),s:bits(s),h:bits(h),c:bits(c)}; }
-const PRESETS=[
-  {name:'Drums',pat:P([0,8],[4,12],EVEN,NONE)},
-  {name:'Kick',pat:P([0,4,8,12],NONE,NONE,NONE)},
-  {name:'Snare',pat:P(NONE,[4,12],NONE,NONE)},
-  {name:'Hat',pat:P(NONE,NONE,EVEN,NONE)},
-  {name:'Clap',pat:P(NONE,NONE,NONE,[4,12])},
-  {name:'Bass',make:(o,b)=>{ const n=[55,55,65.41,49]; for(let i=0;i<4;i++) bass(o,i*b,n[i],b*0.85); }},
-  {name:'Chords',make:(o,b)=>{ chord(o,0,[220,261.63,329.63],2*b); chord(o,2*b,[174.61,220,261.63],2*b); }},
-  {name:'Riser',make:(o,b)=>{ riser(o,0,4*b); }},
-  {name:'Crash',make:(o,b)=>{ crash(o,0,1.5*b); }}
-];
+const PATS={Drums:P([0,8],[4,12],EVEN,NONE),Kick:P([0,4,8,12],NONE,NONE,NONE),Snare:P(NONE,[4,12],NONE,NONE),Hat:P(NONE,NONE,EVEN,NONE),Clap:P(NONE,NONE,NONE,[4,12])};
+/* the first 9 keep their old names and places so saved projects still open */
+const PRESETS=CAT.loops.map(e=>e.steps?Object.assign({},e,{pat:PATS[e.name]}):e);
+PRESETS.forEach(p=>{ INST_COL[p.name]=p.col; });
+const GROUPS=['Drums','Perc','Keys','Mallets','Strings','Wind','Synth','FX'];
+const GRP_COL={Recent:'#efe6d4',Drums:'#7fb3e6',Perc:'#5fd6c4',Keys:'#e0b048',Mallets:'#9ad17b',Strings:'#b98ae8',Wind:'#f0864f',Synth:'#e86fa0',FX:'#d2dc62'};
 /* Swing pushes off-beat steps late: odd 16ths a little, the "and" 8ths more. */
 function stepT(s,b,sw){ return s*b/4+(s%2===1?sw*b/8:(s%4===2?sw*b/4:0)); }
-function offline(b){ const sr=44100; return new OfflineAudioContext(2,Math.ceil(sr*4*b),sr); }
-function renderSteps(pat){ const b=spb(), sw=S.swing, o=offline(b); for(let s=0;s<16;s++) ROWS.forEach(r=>{ if(pat[r][s]==='1') HIT[r](o,stepT(s,b,sw)); }); return o.startRendering(); }
-function renderSynth(i){ const b=spb(), o=offline(b); PRESETS[i].make(o,b); return o.startRendering(); }
+/* samples load only when an instrument is used; decoding on an offline context leaves the speaker alone until you play */
+const SMP=new Map(); let DEC=null;
+function loadSmp(id){
+  if(SMP.has(id)) return SMP.get(id);
+  if(!DEC) DEC=new OfflineAudioContext(2,1,44100);
+  const p=fetch('sounds/'+id+'.flac').then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.arrayBuffer(); }).then(a=>new Promise((res,rej)=>DEC.decodeAudioData(a,res,rej)));
+  p.catch(()=>{ SMP.delete(id); });
+  SMP.set(id,p); return p;
+}
+/* note: [step, sample, gain, semitones, length in steps (0 = let it ring), release s, lead s]. Everything that rings past the bar is folded back onto its start, so the loop has no gap or click */
+function renderNotes(notes){
+  const ids=Array.from(new Set(notes.map(n=>n[1])));
+  return Promise.all(ids.map(loadSmp)).then(bs=>{
+    const B={}; ids.forEach((id,i)=>{ B[id]=bs[i]; });
+    const b=spb(), sw=S.swing, sr=44100, L=Math.round(sr*4*b), st=b/4, pre=L/sr;
+    const o=new OfflineAudioContext(2,L*2+Math.ceil(sr*5),sr);
+    notes.forEach(n=>{
+      const s=n[0], fs=Math.floor(s), t=Math.max(0,pre+stepT(fs,b,sw)+(s-fs)*st-(n[6]||0));
+      const src=o.createBufferSource(), g=o.createGain();
+      src.buffer=B[n[1]]; src.playbackRate.value=Math.pow(2,n[3]/12); g.gain.value=n[2];
+      src.connect(g); g.connect(o.destination); src.start(t);
+      if(n[4]){ const t1=t+n[4]*st, cv=new Float32Array(32); for(let i=0;i<32;i++) cv[i]=n[2]*Math.pow(1-i/31,2); g.gain.setValueCurveAtTime(cv,t1,n[5]); src.stop(t1+n[5]+0.01); }
+    });
+    return o.startRendering().then(r=>{
+      const out=o.createBuffer(2,L,sr); let pk=0;
+      for(let ch=0;ch<2;ch++){ const d=r.getChannelData(ch), od=out.getChannelData(ch); for(let i=0;i<d.length;i++) od[i%L]+=d[i]; for(let i=0;i<L;i++){ const v=Math.abs(od[i]); if(v>pk) pk=v; } }
+      if(pk>0){ const k=0.89/pk; for(let ch=0;ch<2;ch++){ const od=out.getChannelData(ch); for(let i=0;i<L;i++) od[i]*=k; } }
+      return out;
+    });
+  });
+}
+function renderSteps(pat){ const notes=[], n={k:0,s:0,h:0,c:0}; for(let s=0;s<16;s++) ROWS.forEach(r=>{ if(pat[r][s]==='1'){ const kv=CAT.kit[r], e=kv[n[r]++%kv.length]; notes.push([s,e[0],e[1],0,0,0]); } }); return renderNotes(notes); }
+function renderSynth(i){ return renderNotes(PRESETS[i].notes); }
+let RECENT=[]; try{ RECENT=JSON.parse(localStorage.getItem('mxr_recent')||'[]'); if(!Array.isArray(RECENT)) RECENT=[]; }catch(e){ RECENT=[]; }
+function addRecent(i){ const n=PRESETS[i].name; RECENT=[n].concat(RECENT.filter(x=>x!==n)).slice(0,12); try{ localStorage.setItem('mxr_recent',JSON.stringify(RECENT)); }catch(e){} }
 
 /* ---------- buffers ---------- */
 const BUF=new Map(), PEND=new Map(), REVB=new Map(), NORM=new Map(), PEAKS=new WeakMap();
 function keyOf(c){
   if(c.kind==='voice') return 'v'+c.vid;
   if(c.kind==='steps') return 'p'+c.pat.k+c.pat.s+c.pat.h+c.pat.c+'@'+S.bpm+'/'+S.swing;
-  return 's'+c.preset+'@'+S.bpm;
+  return 's'+c.preset+'@'+S.bpm+'/'+S.swing;
 }
 let readyT=null;
 function bufReady(){ clearTimeout(readyT); readyT=setTimeout(()=>{ touched(); render(); },30); }
@@ -447,12 +458,12 @@ function ensureBuf(c){
   if(BUF.has(key)) return Promise.resolve(BUF.get(key));
   if(PEND.has(key)) return PEND.get(key);
   if(c.kind==='voice') return Promise.resolve(null);
-  const p=(c.kind==='steps'?renderSteps(c.pat):renderSynth(c.preset)).then(b=>{ BUF.set(key,b); PEND.delete(key); bufReady(); return b; },()=>{ PEND.delete(key); return null; });
+  const p=(c.kind==='steps'?renderSteps(c.pat):renderSynth(c.preset)).then(b=>{ BUF.set(key,b); PEND.delete(key); bufReady(); return b; },()=>{ PEND.delete(key); toast('Could not load '+(c.name||'that sound')+'. Check your connection'); return null; });
   PEND.set(key,p); return p;
 }
 function ensureAll(){ return Promise.all(S.clips.map(ensureBuf)); }
 function presetClip(i){ const p=PRESETS[i]; return p.pat?{kind:'steps',pat:p.pat,name:p.name}:{kind:'synth',preset:i,name:p.name}; }
-function prefetch(){ PRESETS.forEach((p,i)=>{ ensureBuf(presetClip(i)); }); }
+function prefetch(){ S.pads.forEach(i=>{ if(i!=null&&PRESETS[i]) ensureBuf(presetClip(i)); }); }
 function reverseBuf(b){ const n=ctx().createBuffer(b.numberOfChannels,b.length,b.sampleRate); for(let c=0;c<b.numberOfChannels;c++){ const s=b.getChannelData(c), d=n.getChannelData(c); for(let i=0;i<s.length;i++) d[i]=s[s.length-1-i]; } return n; }
 const PROC=new Map();
 function getPlayBuf(c){
@@ -1231,7 +1242,7 @@ function resetTo(p,name){
   S.name=name; S.bpm=p.bpm; S.swing=p.swing||0;
   S.lanes=p.lanes.map(l=>Object.assign(DEF_LANE(),l));
   S.padOpts=(p.padOpts||[]).slice();
-  S.pads=p.pads?p.pads.slice():PRESETS.map((x,i)=>i).concat([null,null]);
+  S.pads=p.pads?p.pads.slice():[0,1,2,3,4,5,6,7,8,null,null];
   S.padFx=Object.assign({},p.padFx||{}); S.micFx=p.micFx||null; S.filters=JSON.parse(JSON.stringify(p.filters||[]));
   S.dw.edit=null; if(S.dw.panel) setPanel(S.dw.panel==='edit'?'edit':S.dw.panel);
   let maxId=0;
@@ -1401,7 +1412,8 @@ function setPanel(p){
 function instTile(i){
   const t=el('button','pad dtile'); t.style.setProperty('--c',INST_COL[PRESETS[i].name]);
   const n=el('span'); n.textContent=PRESETS[i].name; t.appendChild(n);
-  if(S.pads.indexOf(i)>=0){ t.classList.add('used'); const sm=el('small'); sm.textContent='on pads'; t.appendChild(sm); }
+  const used=S.pads.indexOf(i)>=0; if(used) t.classList.add('used');
+  const sm=el('small'); sm.textContent=used?'on pads':(PRESETS[i].sub||''); t.appendChild(sm);
   return t;
 }
 function filterTile(f){
@@ -1412,10 +1424,17 @@ function filterTile(f){
 }
 function musicPanel(pn){
   const h=el('div','dt'); h.textContent='INSTRUMENTS'; pn.appendChild(h);
+  const rec=RECENT.map(n=>PRESETS.findIndex(p=>p.name===n)).filter(i=>i>=0);
+  const tabs=['Recent'].concat(GROUPS.filter(g=>PRESETS.some(p=>p.grp===g)));
+  if(tabs.indexOf(S.dw.tab)<0) S.dw.tab=rec.length?'Recent':'Drums';
+  const row=el('div','dtabs');
+  tabs.forEach(t=>{ const b=el('button','dchip'+(t===S.dw.tab?' on':'')); b.textContent=t.toUpperCase(); b.style.setProperty('--c',GRP_COL[t]); b.onclick=()=>{ const sl=row.scrollLeft; S.dw.tab=t; setPanel('music'); const nr=document.querySelector('#dpanel .dtabs'); if(nr) nr.scrollLeft=sl; }; row.appendChild(b); });
+  pn.appendChild(row);
+  const list=S.dw.tab==='Recent'?rec:PRESETS.map((p,i)=>i).filter(i=>PRESETS[i].grp===S.dw.tab);
   const g=el('div','dgrid');
-  PRESETS.forEach((p,i)=>{ const t=instTile(i); t.addEventListener('pointerdown',e=>beginDrag({type:'inst',idx:i},e,t)); g.appendChild(t); });
+  list.forEach(i=>{ const t=instTile(i); t.addEventListener('pointerdown',e=>beginDrag({type:'inst',idx:i},e,t)); g.appendChild(t); });
   pn.appendChild(g);
-  const hint=el('div','ebox'); hint.style.height='auto'; hint.textContent='Drag onto a pad to add. Drag onto Edit to change it.'; pn.appendChild(hint);
+  const hint=el('div','ebox'); hint.style.height='auto'; hint.textContent=!list.length?'Sounds you add to pads show up here':'Drag onto a pad to add. Drag onto Edit to change it.'; pn.appendChild(hint);
 }
 function filterPanel(pn){
   const h=el('div','dt'); h.textContent='FILTERS'; pn.appendChild(h);
@@ -1578,7 +1597,7 @@ function dropOn(item,t){
     if(t.kind!=='pad') return;
     if(t.slot===0){ toast('That spot is for Mic'); return; }
     const old=S.pads.indexOf(item.idx); if(old>=0) S.pads[old]=null;
-    S.pads[t.slot-1]=item.idx; padLabels(); toast(PRESETS[item.idx].name+' added');
+    S.pads[t.slot-1]=item.idx; addRecent(item.idx); ensureBuf(presetClip(item.idx)); padLabels(); toast(PRESETS[item.idx].name+' added');
   } else {
     const f=fxOf(item.id); if(!f) return;
     if(t.kind==='pad'){
