@@ -257,6 +257,14 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .rd{position:absolute;left:calc(50% + 24px);bottom:calc(var(--lvn)*(100% - 30px) + 12px);z-index:3;background:#efe6d4;color:#111;font-size:11px;padding:3px 7px;border-radius:7px;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none;-webkit-text-stroke:0!important}
 .mkc.drag .rd{opacity:1}
 .mkc .nm{font-size:11px;color:#f2ede4}
+
+/* ---- vinyl knobs with waveform rings (drawer) ---- */
+.kg{display:grid;grid-template-columns:repeat(3,1fr);border-left:1px solid rgba(239,230,212,.3);border-top:1px solid rgba(239,230,212,.3);margin:4px 0 8px}
+.kc{display:flex;flex-direction:column;align-items:center;padding:6px 0;border-right:1px solid rgba(239,230,212,.3);border-bottom:1px solid rgba(239,230,212,.3);touch-action:none;cursor:ns-resize}
+.kc svg{width:62px;height:62px;pointer-events:none}
+.kc .kl{font-size:10px;color:#f2ede4;margin-top:1px}
+.kc .kv{font-size:9px;color:#efe6d4;opacity:.8;white-space:nowrap}
+.kc.turn{background:rgba(239,230,212,.07)}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -1366,8 +1374,9 @@ function editPanel(pn){
   const btn=(label,fn)=>{ const b=el('button','mi'); b.textContent=label; b.onclick=fn; add(b); };
   if(it.type==='inst'){
     const i=it.idx, o=padOpt(i), save=ch=>{ S.padOpts[i]=Object.assign(padOpt(i),ch); padLabels(); };
-    add(slider('Tune',-12,12,1,o.tune,semi,null,v=>save({tune:v})));
-    add(slider('Tone',0,1,0.02,o.cut,pct,null,v=>save({cut:v})));
+    const kgi=el('div','kg'), ic=INST_COL[PRESETS[i].name];
+    kgi.append(knob('Tune',-12,12,1,o.tune,semi,ic,null,v=>save({tune:v})), knob('Tone',0,1,0.02,o.cut,pct,ic,null,v=>save({cut:v})));
+    add(kgi);
     add(seg([['hold','Hold'],['loop','Loop'],['one','One-shot']],o.mode,m=>{ save({mode:m}); editPanel(clearPanel()); }));
     btn('Reverse: '+onoff(o.rev),()=>{ save({rev:!o.rev}); editPanel(clearPanel()); });
     if(fxOf(S.padFx[i])) btn('Remove filter '+fxName(S.padFx[i]),()=>{ delete S.padFx[i]; padLabels(); editPanel(clearPanel()); });
@@ -1378,13 +1387,47 @@ function editPanel(pn){
     const f=fxOf(it.id); if(!f){ S.dw.edit=null; editPanel(clearPanel()); return; }
     add(seg([['inst','Instrument'],['mic','Mic']],f.kind,k=>{ f.kind=k; touched(); padLabels(); render(); editPanel(clearPanel()); }));
     const defs=f.kind==='mic'?FX_MIC:FX_INST, P=f.kind==='mic'?f.mic:f.inst;
-    defs.forEach(d=>{ add(slider(d[1],d[2],d[3],0.05,P[d[0]],FX_FMT[d[0]]||pct,v=>{ P[d[0]]=v; },()=>{ touched(); render(); })); });
+    const kg=el('div','kg'), kcol=f.kind==='mic'?'#e04848':'#efe6d4';
+    defs.forEach(d=>{ kg.appendChild(knob(d[1],d[2],d[3],0.05,P[d[0]],v=>kshort(d[0],v),kcol,v=>{ P[d[0]]=v; },()=>{ touched(); render(); })); });
+    add(kg);
     const uses=(S.micFx===f.id?1:0)+Object.values(S.padFx).filter(x=>x===f.id).length+S.clips.filter(c=>c.fx===f.id).length;
     if(uses) btn('Remove from Mic, pads and clips ('+uses+')',()=>{ if(S.micFx===f.id) S.micFx=null; Object.keys(S.padFx).forEach(k=>{ if(S.padFx[k]===f.id) delete S.padFx[k]; }); const prev=snapshot(); S.clips=S.clips.map(c=>c.fx===f.id?Object.assign({},c,{fx:null}):c); commit(prev); padLabels(); editPanel(clearPanel()); });
     btn('Delete filter',()=>{ if(S.micFx===f.id) S.micFx=null; Object.keys(S.padFx).forEach(k=>{ if(S.padFx[k]===f.id) delete S.padFx[k]; }); S.filters=S.filters.filter(x=>x!==f); S.dw.edit=null; padLabels(); render(); touched(); setPanel('filter'); });
   }
   btn('Done',()=>{ S.dw.edit=null; setPanel(S.dw.back||'edit'); });
 }
+/* knob: drag up/right to raise, down/left to lower */
+const KH=[.55,.8,1,.7,.45,.9,.6,1,.75,.5,.85,.65,.95,.55,.8,.7,1,.6,.9,.5,.75,1,.65,.85,.55,.9,.7,.8];
+function knobSVG(n,bip,col){
+  const C=32, rad=a=>a*Math.PI/180, P2=(a,r)=>[C+r*Math.sin(rad(a)),C-r*Math.cos(rad(a))];
+  const a0=-135,a1=135, ang=a0+(a1-a0)*n, from=bip?0:a0, lo=Math.min(from,ang), hi=Math.max(from,ang), Rd=22;
+  let g='<svg viewBox="0 0 64 64">';
+  for(let i=0;i<KH.length;i++){ const a=a0+(a1-a0)*i/(KH.length-1), lit=hi-lo>1&&a>=lo-0.1&&a<=hi+0.1, hh=2+KH[i]*5, p0=P2(a,25), p1=P2(a,25+hh);
+    g+='<line x1="'+p0[0].toFixed(2)+'" y1="'+p0[1].toFixed(2)+'" x2="'+p1[0].toFixed(2)+'" y2="'+p1[1].toFixed(2)+'" stroke="'+(lit?col:'rgba(255,255,255,.16)')+'" stroke-width="1.6" stroke-linecap="round"/>'; }
+  g+='<circle cx="32" cy="32" r="'+Rd+'" fill="#141417" stroke="#000" stroke-opacity=".6" stroke-width="1"/>';
+  for(let r=Rd*0.42;r<Rd*0.97;r+=Rd*0.065) g+='<circle cx="32" cy="32" r="'+r.toFixed(2)+'" fill="none" stroke="#2c2c33" stroke-width=".7"/>';
+  const L=Rd*0.36; g+='<circle cx="32" cy="32" r="'+L+'" fill="#1d1d22"/><circle cx="32" cy="32" r="'+(L*0.8)+'" fill="#e9e9ec"/>';
+  for(let i=0;i<16;i++){ const p0=P2(i*22.5,L*0.36), p1=P2(i*22.5,L*0.74); g+='<line x1="'+p0[0]+'" y1="'+p0[1]+'" x2="'+p1[0]+'" y2="'+p1[1]+'" stroke="#1d1d22" stroke-opacity=".35" stroke-width=".7"/>'; }
+  g+='<circle cx="32" cy="32" r="'+(L*0.32)+'" fill="#050506"/><circle cx="'+(32+L*0.22)+'" cy="'+(32-L*0.24)+'" r="'+(L*0.11)+'" fill="#fff" opacity=".85"/>';
+  const n0=P2(ang,Rd*0.64), n1=P2(ang,Rd*0.92);
+  g+='<line x1="'+n0[0]+'" y1="'+n0[1]+'" x2="'+n1[0]+'" y2="'+n1[1]+'" stroke="#e9e9ec" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  return g;
+}
+function knob(label,min,max,step,val,fmt,col,onInput,onDone){
+  const cell=el('div','kc'), art=el('div'), l=el('span','kl'), v=el('span','kv'), bip=min<0;
+  let cur=val;
+  const draw=()=>{ art.innerHTML=knobSVG((cur-min)/(max-min),bip,col); v.textContent=fmt(cur); };
+  l.textContent=label; cell.append(art,l,v); draw();
+  cell.addEventListener('pointerdown',e=>{
+    e.preventDefault(); e.stopPropagation(); try{ cell.setPointerCapture(e.pointerId); }catch(err){}
+    const x0=e.clientX, y0=e.clientY, v0=cur; cell.classList.add('turn');
+    const mv=ev=>{ let nv=v0+((ev.clientX-x0)-(ev.clientY-y0))/160*(max-min); nv=Math.max(min,Math.min(max,Math.round(nv/step)*step)); nv=+nv.toFixed(4); if(nv!==cur){ cur=nv; draw(); if(onInput) onInput(cur); } };
+    const up=()=>{ cell.removeEventListener('pointermove',mv); cell.removeEventListener('pointerup',up); cell.removeEventListener('pointercancel',up); cell.classList.remove('turn'); if(onDone) onDone(cur); };
+    cell.addEventListener('pointermove',mv); cell.addEventListener('pointerup',up); cell.addEventListener('pointercancel',up);
+  });
+  return cell;
+}
+const kshort=(k,v)=>k==='voice'?(v>0.04?'F ':v<-0.04?'M ':'')+Math.round(Math.abs(v)*100)+'%':k==='age'?(v<-0.04?'young ':v>0.04?'old ':'')+Math.round(Math.abs(v)*100)+'%':pct(v);
 function clearPanel(){ const pn=$('dpanel'); pn.innerHTML=''; return pn; }
 function editItem(item){ if(S.dw.panel==='music'||S.dw.panel==='filter') S.dw.back=S.dw.panel; S.dw.edit=item; if(!S.dw.open) openDrawer(true); setPanel('edit'); }
 /* drag and drop */
