@@ -286,6 +286,18 @@ body.wig #bar{visibility:hidden}
 #ghost .dtile{animation:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:color-mix(in srgb,var(--c,#efe6d4) 30%,#141418)!important;box-shadow:0 8px 20px rgba(0,0,0,.6)}
 #ghost .dtile::before,#ghost .dtile::after{display:none!important}
 body.dragging #lava i,body.dragging .clip::before,body.dragging .clip::after,body.dragging .pad::before,body.dragging .pad::after,body.dragging .lq,body.dragging .lq2,body.dragging.wig #pads>.pad,body.dragging.wig .clip,body.dragging.wig .dtile.fxt{animation-play-state:paused!important}
+
+/* ---- freeze while dragging: frost spreads from your finger (design B) ---- */
+.frost{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;z-index:1;transition:opacity .15s ease-out;
+ background:radial-gradient(circle at 22% 30%,rgba(255,255,255,.9) 0 1px,transparent 1.6px),radial-gradient(circle at 74% 62%,rgba(255,255,255,.8) 0 1px,transparent 1.6px),radial-gradient(circle at 48% 18%,rgba(255,255,255,.7) 0 .8px,transparent 1.3px),
+ repeating-linear-gradient(118deg,transparent 0 9px,rgba(255,255,255,.10) 9px 10px,transparent 10px 23px),
+ linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.22) 22%,rgba(225,242,255,.12) 55%,rgba(210,235,255,.24) 100%);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),inset 0 0 8px rgba(200,230,255,.35)}
+.pad>.frost{position:absolute}
+.pad>span,.pad>small{z-index:2}
+body.freeze .frost{opacity:1}
+body.melting .frost{transition-duration:.25s}
+body.nofx .frost{transition:none!important}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -646,6 +658,7 @@ function clipEl(c){
   const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');
   poly.setAttribute('fill','rgba(255,255,255,.75)');
   svg.appendChild(poly); d.appendChild(svg); drawWave(c,poly);
+  d.appendChild(el('div','frost'));
   const nm=el('span','cname'); nm.textContent=c.name+(effFxId(c)?' + '+fxName(effFxId(c)):''); d.appendChild(nm);
   d.addEventListener('pointerdown',ev=>onClipDown(ev,c.id));
   if(S.wig){ d.style.animationDelay=(-(c.id%7)*0.04)+'s'; d.appendChild(xBadge(()=>deleteClip(c.id))); }
@@ -1296,7 +1309,7 @@ function buildMix(){
   S.lanes.forEach((l,i)=>{
     const col=el('div','mkc fcol'+(S.lane===i?' sel':'')); col.dataset.i=i; col.style.setProperty('--c',laneColor(i));
     const tk=el('div','tk'), mt=el('div','mt');
-    tk.append(el('div','lq2'),el('div','lq'),mt);
+    tk.append(el('div','lq2'),el('div','lq'),mt,el('div','frost'));
     const ticks=el('div','ticks'); [0,25,50,75,100].forEach(p=>{ const b=el('b'); b.style.bottom=p+'%'; ticks.appendChild(b); }); const d=el('b','d'); d.style.bottom=(100/1.5).toFixed(1)+'%'; ticks.appendChild(d);
     const cap=el('div','cap'); cap.textContent=String(i+1);
     const rd=el('div','rd');
@@ -1345,7 +1358,7 @@ function padLabels(){
   PADEL.forEach((pad,slot)=>{
     pad.innerHTML='';
     if(slot===0){
-      pad.innerHTML='<span>'+ICON.rec+'</span><span style="font-weight:700">Mic</span>';
+      pad.innerHTML='<div class="frost"></div><span>'+ICON.rec+'</span><span style="font-weight:700">Mic</span>';
       if(fxOf(S.micFx)){ const t=el('small'); t.textContent=fxName(S.micFx); pad.appendChild(t); }
       return;
     }
@@ -1359,6 +1372,7 @@ function padLabels(){
     if(o.rev) tags.push('rev');
     if(o.cut<1) tags.push('filter');
     if(fxOf(S.padFx[i])) tags.push(fxName(S.padFx[i]));
+    pad.appendChild(el('div','frost'));
     const n=el('span'); n.textContent=PRESETS[i].name; pad.appendChild(n);
     if(tags.length){ const t=el('small'); t.textContent=tags.join(' '); pad.appendChild(t); }
     if(S.wig){ pad.style.animationDelay=(-(slot%5)*0.05)+'s'; pad.appendChild(xBadge(()=>{ const ii=S.pads[slot-1]; S.pads[slot-1]=null; delete S.padFx[ii]; padLabels(); if(S.dw.panel==='music') setPanel('music'); toast(PRESETS[ii].name+' removed from pads'); })); }
@@ -1491,6 +1505,15 @@ function xBadge(fn){
   return b;
 }
 function deleteFilter(f){ if(S.micFx===f.id) S.micFx=null; Object.keys(S.padFx).forEach(k=>{ if(S.padFx[k]===f.id) delete S.padFx[k]; }); const prev=snapshot(); S.clips=S.clips.map(c=>c.fx===f.id?Object.assign({},c,{fx:null}):c); S.filters=S.filters.filter(x=>x!==f); if(S.dw.edit&&S.dw.edit.id===f.id) S.dw.edit=null; commit(prev); padLabels(); if(S.dw.panel) setPanel(S.dw.panel); }
+/* freeze spreads out from a point: nearest pieces first, farthest after ~0.3 s */
+function spreadFrom(x,y){
+  const fs=document.querySelectorAll('#app .frost'); let far=1; const ds=[];
+  fs.forEach(f=>{ const r=f.getBoundingClientRect(); const d=Math.hypot(r.left+r.width/2-x,r.top+r.height/2-y); ds.push(d); if(d>far) far=d; });
+  fs.forEach((f,i)=>{ f.style.transitionDelay=(ds[i]/far*0.3).toFixed(3)+'s'; });
+}
+function refreeze(){ const b=document.body; b.classList.add('nofx'); b.classList.add('freeze'); void b.offsetHeight; b.classList.remove('nofx'); }
+function freeze(x,y){ spreadFrom(x,y); document.body.classList.remove('melting'); document.body.classList.add('freeze'); }
+function melt(x,y){ spreadFrom(x,y); document.body.classList.add('melting'); document.body.classList.remove('freeze'); clearTimeout(melt.t); melt.t=setTimeout(()=>document.body.classList.remove('melting'),700); }
 function clearPanel(){ const pn=$('dpanel'); pn.innerHTML=''; return pn; }
 function editItem(item){ if(S.dw.panel==='music'||S.dw.panel==='filter') S.dw.back=S.dw.panel; S.dw.edit=item; if(!S.dw.open) openDrawer(true); setPanel('edit'); }
 /* drag and drop */
@@ -1512,7 +1535,7 @@ function beginDrag(item,e,src){
   const mv=ev=>{
     if(ev.pointerId!==id || !DG) return;
     px=ev.clientX; py=ev.clientY;
-    if(!DG.active){ if(Math.hypot(px-x0,py-y0)<8) return; clearTimeout(ht); DG.active=true; showGhost(item); $('drawer').classList.add('dragging'); document.body.classList.add('dragging'); }
+    if(!DG.active){ if(Math.hypot(px-x0,py-y0)<8) return; clearTimeout(ht); DG.active=true; showGhost(item); $('drawer').classList.add('dragging'); document.body.classList.add('dragging'); freeze(x0,y0); }
     if(!raf) raf=requestAnimationFrame(frame);
   };
   const up=ev=>{
@@ -1526,6 +1549,7 @@ function beginDrag(item,e,src){
     if(!d.active){ if(ev.type==='pointerup' && !d.hold && !S.wig) tapItem(d.item); else if(d.refresh && S.dw.panel==='filter') setPanel('filter'); return; }
     if(d.refresh && ev.type!=='pointerup' && S.dw.panel==='filter') setPanel('filter');
     if(ev.type==='pointerup') dropOn(d.item,d.target);
+    refreeze(); melt(px,py);
   };
   src.addEventListener('pointermove',mv); src.addEventListener('pointerup',up); src.addEventListener('pointercancel',up);
 }
