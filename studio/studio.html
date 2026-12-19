@@ -182,6 +182,10 @@ body[data-f="futrb"] #bpm{-webkit-text-stroke:.8px currentColor}
 /* ---- crisp rendering ---- */
 html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision}
 .pad>span,.cname{text-shadow:0 1px 2px rgba(0,0,0,.75)}
+
+/* ---- darker tilted scanlines inside each lane row ---- */
+.lane,.lab,.lane.sel,.lab.sel{background-image:repeating-linear-gradient(-16deg,rgba(0,0,0,.55) 0 2px,rgba(0,0,0,0) 2px 5px)}
+.lane.sel{background-color:rgba(239,230,212,.07)} .lab.sel{background-color:rgba(239,230,212,.10)}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
