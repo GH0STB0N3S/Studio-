@@ -202,7 +202,7 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 #dstrip #dedit.drop{background:rgba(239,230,212,.3)}
 #dpanel{pointer-events:auto;width:0;overflow:hidden;box-sizing:border-box;background:var(--chk),rgba(22,22,26,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:0 solid rgba(239,230,212,.4);transition:width .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
 #drawer.wide #dpanel{width:min(262px,calc(100vw - 96px));overflow-y:auto;padding:10px;border-width:2px 0 2px 2px}
-#drawer.dragging #dpanel{opacity:.12;pointer-events:none}
+#drawer.dragging #dpanel{opacity:.12;pointer-events:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:none}
 .dt{font-size:12px;letter-spacing:2px;color:#f2ede4;margin:2px 0 10px;white-space:nowrap}
 .dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .dtile{aspect-ratio:1;font-size:11px;flex-direction:column;min-width:0}
@@ -216,7 +216,7 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 #dpanel .vrow span{width:100%;font-size:11px}
 #dpanel .mi{height:38px;font-size:12px;margin:5px 0}
 #dpanel .seg button{height:34px;font-size:11px}
-#ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:70px;height:70px;display:none;margin:-35px 0 0 -35px;opacity:.92}
+#ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:70px;height:70px;display:none;opacity:.95;will-change:transform;contain:layout paint}
 #ghost .dtile{width:70px;height:70px}
 
 /* ---- grid lines, square pads, rounded corners ---- */
@@ -281,6 +281,11 @@ body.wig #wigdone{display:block}
 body.wig #bar{visibility:hidden}
 #pads>.pad .xb{width:15px;height:15px;left:2px;top:2px;border-width:1.5px}
 #pads>.pad .xb svg{width:7px;height:7px}
+
+/* ---- smooth dragging ---- */
+#ghost .dtile{animation:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:color-mix(in srgb,var(--c,#efe6d4) 30%,#141418)!important;box-shadow:0 8px 20px rgba(0,0,0,.6)}
+#ghost .dtile::before,#ghost .dtile::after{display:none!important}
+body.dragging #lava i,body.dragging .clip::before,body.dragging .clip::after,body.dragging .pad::before,body.dragging .pad::after,body.dragging .lq,body.dragging .lq2,body.dragging.wig #pads>.pad,body.dragging.wig .clip,body.dragging.wig .dtile.fxt{animation-play-state:paused!important}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -1496,19 +1501,26 @@ function beginDrag(item,e,src){
   try{ src.setPointerCapture(id); }catch(err){}
   DG={item:item,active:false,target:null,hold:false};
   const ht=item.type==='filter'?setTimeout(()=>{ if(DG && !DG.active){ DG.hold=true; setWig(true); } },500):null;
-  const mv=ev=>{
-    if(ev.pointerId!==id || !DG) return;
-    if(!DG.active){ if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<8) return; clearTimeout(ht); DG.active=true; showGhost(item); $('drawer').classList.add('dragging'); }
-    const gst=$('ghost'); gst.style.transform='translate('+ev.clientX+'px,'+ev.clientY+'px)';
-    const t=dropTarget(ev.clientX,ev.clientY,item);
+  let px=0, py=0, raf=0;
+  const frame=()=>{
+    raf=0; if(!DG||!DG.active) return;
+    $('ghost').style.transform='translate3d('+(px-35)+'px,'+(py-35)+'px,0)';
+    const t=dropTarget(px,py,item);
     if((t&&t.el)!==(DG.target&&DG.target.el)){ if(DG.target&&DG.target.el) DG.target.el.classList.remove('drop'); if(t&&t.el) t.el.classList.add('drop'); }
     DG.target=t;
+  };
+  const mv=ev=>{
+    if(ev.pointerId!==id || !DG) return;
+    px=ev.clientX; py=ev.clientY;
+    if(!DG.active){ if(Math.hypot(px-x0,py-y0)<8) return; clearTimeout(ht); DG.active=true; showGhost(item); $('drawer').classList.add('dragging'); document.body.classList.add('dragging'); }
+    if(!raf) raf=requestAnimationFrame(frame);
   };
   const up=ev=>{
     if(ev.pointerId!==id) return;
     src.removeEventListener('pointermove',mv); src.removeEventListener('pointerup',up); src.removeEventListener('pointercancel',up);
     const d=DG; DG=null; if(!d) return;
-    $('ghost').style.display='none'; $('drawer').classList.remove('dragging');
+    if(raf){ cancelAnimationFrame(raf); raf=0; } if(d.active && ev.type==='pointerup'){ px=ev.clientX; py=ev.clientY; const t=dropTarget(px,py,d.item); d.target=t; }
+    $('ghost').style.display='none'; $('drawer').classList.remove('dragging'); document.body.classList.remove('dragging');
     if(d.target&&d.target.el) d.target.el.classList.remove('drop');
     clearTimeout(ht);
     if(!d.active){ if(ev.type==='pointerup' && !d.hold && !S.wig) tapItem(d.item); else if(d.refresh && S.dw.panel==='filter') setPanel('filter'); return; }
