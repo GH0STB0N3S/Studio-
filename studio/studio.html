@@ -313,6 +313,8 @@ body.nofx .frost{transition:none!important}
 #pads>.pad.ext.on>span{color:#111;text-shadow:none}
 .lab.sel .num{color:#111;background:#efe6d4;border-radius:6px;padding:0 5px;text-shadow:none}
 .lab.sel{box-shadow:inset 3px 0 0 #efe6d4}
+#dpanel .dtile.pv{box-shadow:0 0 0 2px #efe6d4,0 0 12px rgba(239,230,212,.5)}
+#dpanel .dtile.pv>span::after{content:" \25B6";font-size:8px}
 </style>
 </head>
 <body data-f="futrb" data-bg="grille">
@@ -1012,6 +1014,7 @@ function touched(){
 }
 function play(){
   if(S.playing) return;
+  stopPreview();
   ctx();
   if(!inLoop(S.playBeat)) S.playBeat=loopRange().a;
   S.playing=true; S.startBeat=S.playBeat; S.t0=AC.currentTime;
@@ -1463,6 +1466,7 @@ function layoutDrawer(){
   $('dtab').style.right=S.dw.open?(d.firstChild.offsetWidth+66)+'px':'0px';
 }
 function openDrawer(on){
+  if(!on) stopPreview();
   S.dw.open=on; $('drawer').classList.toggle('open',on); $('dtab').classList.toggle('open',on);
   if(!on) setPanel(null); layoutDrawer();
 }
@@ -1476,7 +1480,7 @@ function setPanel(p){
   setTimeout(layoutDrawer,300); layoutDrawer();
 }
 function instTile(i){
-  const t=el('button','pad dtile'); t.style.setProperty('--c',INST_COL[PRESETS[i].name]);
+  const t=el('button','pad dtile'+(PV&&PV.i===i?' pv':'')); t.dataset.idx=i; t.style.setProperty('--c',INST_COL[PRESETS[i].name]);
   const n=el('span'); n.textContent=PRESETS[i].short; t.appendChild(n);
   const used=S.pads.indexOf(i)>=0; if(used) t.classList.add('used');
   const sm=el('small'); sm.textContent=used?'on pads':(PRESETS[i].sub||''); t.appendChild(sm);
@@ -1661,9 +1665,20 @@ function dropTarget(x,y,item){
   if(item.type!=='inst'){ const c=e.closest('.clip'); if(c) return {kind:'clip',id:+c.dataset.cid,el:c}; }
   return null;
 }
+/* tapping in the drawer never opens Edit (only dragging onto Edit does): an instrument tile plays its loop, tap again to stop */
+let PV=null;
+function stopPreview(){ if(!PV) return; try{ PV.src.stop(); }catch(e){} document.querySelectorAll('.dtile.pv').forEach(n=>n.classList.remove('pv')); PV=null; }
+function previewInst(i){
+  const same=PV && PV.i===i; stopPreview(); if(same) return;
+  const c=ctx(), k=presetClip(i), tok={i:i,src:null}; PV=tok;
+  document.querySelectorAll('.dtile').forEach(n=>{ if(+n.dataset.idx===i) n.classList.add('pv'); });
+  const go=b=>{ if(PV!==tok || !b) { if(PV===tok){ stopPreview(); } return; } const s=c.createBufferSource(); s.buffer=b; s.loop=true; s.connect(LG.out); s.start(); tok.src=s; };
+  const b=BUF.get(keyOf(k)); if(b) go(b); else { toast('Loading '+PRESETS[i].short+' '+(PRESETS[i].sub||'')); ensureBuf(k).then(go); }
+}
 function tapItem(item){
-  if(item.type==='newfilter'){ const f=newFilter(); editItem({type:'filter',id:f.id}); return; }
-  editItem(item);
+  if(item.type==='inst'){ previewInst(item.idx); return; }
+  if(item.type==='newfilter'){ const f=newFilter(); toast('Filter '+f.name+' made. Drag it onto Edit to set it up'); setPanel(S.dw.panel==='edit'?'edit':'filter'); return; }
+  toast('Drag onto Edit to change it');
 }
 function dropOn(item,t){
   if(item.type==='newfilter'){ const f=newFilter(); item={type:'filter',id:f.id}; if(!t){ toast('Filter '+f.name+' made'); setPanel(S.dw.panel==='edit'?'edit':'filter'); return; } }
